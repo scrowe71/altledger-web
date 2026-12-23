@@ -226,6 +226,15 @@
       if (!b || typeof b !== 'object') { delete d.items[loc]; return; }
       b.list = arr(b.list);
     });
+    if (d.legacy && typeof d.legacy === 'object') {
+      d.legacy.trees = arr(d.legacy.trees);
+      d.legacy.trees.forEach(function (t) { t.nodes = arr(t.nodes); });
+    } else delete d.legacy;
+    if (d.legacyChallenges && typeof d.legacyChallenges === 'object') {
+      d.legacyChallenges.cats = arr(d.legacyChallenges.cats);
+      d.legacyChallenges.list = arr(d.legacyChallenges.list);
+      d.legacyChallenges.list.forEach(function (a) { a.crit = arr(a.crit); });
+    } else delete d.legacyChallenges;
     d.recipes = obj(d.recipes);
     Object.keys(d.recipes).forEach(function (p) {
       var r = d.recipes[p];
@@ -449,6 +458,15 @@
       }
       html += '</div>';
     });
+
+    if (d.legacy && d.legacy.trees.length) {
+      var l = d.legacy;
+      html += '<div class="card"><h3>Legacy trees <small>' + (l.spent != null ? num(l.spent) + (l.max ? ' of ' + num(l.max) : '') + ' spent · ' : '') + 'seen ' + ago(l.t) + '</small></h3>' +
+        l.trees.map(function (t) {
+          return '<div class="dim" style="margin-top:6px">' + esc(t.n) + ' (' + num(t.spent) + ')</div>' +
+            (t.nodes.length ? t.nodes.map(function (nd) { return '<div class="skill"><span>' + esc(nd.n) + '</span><div class="meter"><i style="width:' + (nd.m ? Math.min(100, nd.r / nd.m * 100) : 100) + '%"></i></div><span class="num muted" style="text-align:right">' + nd.r + (nd.m ? ' / ' + nd.m : '') + '</span></div>'; }).join('') : '<div class="dim">Nothing spent.</div>');
+        }).join('') + '</div>';
+    }
 
     var recipeProfs = Object.keys(d.recipes || {}).sort();
     recipeProfs.forEach(function (p) {
@@ -776,7 +794,121 @@
     return { done: done, rows: rows };
   }
 
+  // The newest reading of the account's challenges from any character (AltLedger 0.2.0 and later).
+  function gameChallenges() {
+    var best = null, from = null;
+    CHARS.forEach(function (c) {
+      var g = c.d.legacyChallenges;
+      if (g && g.list.length && (!best || (g.t || 0) > (best.t || 0))) { best = g; from = c; }
+    });
+    return best ? { g: best, from: from } : null;
+  }
+  function gamePoints() {
+    var best = null;
+    CHARS.forEach(function (c) { var l = c.d.legacy; if (l && l.points != null && (!best || (l.t || 0) > (best.t || 0))) best = l; });
+    return best;
+  }
+
+  function spendingHtml() {
+    var withData = CHARS.filter(function (c) { return c.d.legacy && c.d.legacy.trees.length; });
+    var html = '<h3>How each character spent their points</h3>';
+    if (!withData.length) {
+      return html + '<div class="dim">Install AltLedger 0.2.0, then log in on each character once. Their Legacy trees show here.</div>';
+    }
+    var treeNames = [];
+    withData.forEach(function (c) { c.d.legacy.trees.forEach(function (t) { if (treeNames.indexOf(t.n) < 0) treeNames.push(t.n); }); });
+    html += '<div class="wrap"><table><thead><tr><th>Character</th><th class="num">Spent</th>' +
+      treeNames.map(function (n) { return '<th>' + esc(n) + '</th>'; }).join('') + '<th class="num">Read</th></tr></thead><tbody>';
+    withData.sort(function (a, b) { return (b.d.level || 0) - (a.d.level || 0); }).forEach(function (c) {
+      var l = c.d.legacy;
+      var spent = l.spent != null ? l.spent : l.trees.reduce(function (a, t) { return a + (Number(t.spent) || 0); }, 0);
+      html += '<tr><td>' + charName(c) + ' <span class="dim">' + esc(c.d.level || '') + '</span></td>' +
+        '<td class="num">' + num(spent) + (l.max ? '<span class="dim"> / ' + num(l.max) + '</span>' : '') + '</td>' +
+        treeNames.map(function (n) {
+          var t = l.trees.filter(function (x) { return x.n === n; })[0];
+          if (!t || !t.nodes.length) return '<td class="dim">' + (t ? 'none' : '-') + '</td>';
+          return '<td><div class="dim">' + num(t.spent) + ' spent</div>' + t.nodes.map(function (nd) {
+            return '<span class="chip">' + esc(nd.n) + ' ' + nd.r + (nd.m ? '/' + nd.m : '') + '</span>';
+          }).join('') + '</td>';
+        }).join('') +
+        '<td class="num dim">' + ago(l.t) + '</td></tr>';
+    });
+    var missing = CHARS.filter(function (c) { return !(c.d.legacy && c.d.legacy.trees.length); });
+    html += '</tbody></table></div>';
+    if (missing.length) {
+      html += '<div class="dim" style="margin-top:6px">Not read yet: ' + missing.map(function (c) { return esc(c.d.name || c.key); }).join(', ') +
+        '. Log in on them once with AltLedger 0.2.0.</div>';
+    }
+    return html;
+  }
+
+  function renderLegacyGame(game) {
+    var g = game.g, gp = gamePoints();
+    var catById = {};
+    g.cats.forEach(function (c) { catById[c.id] = c; });
+    function catPath(id) {
+      var parts = [], seen = {};
+      while (id != null && id !== -1 && catById[id] && !seen[id]) { seen[id] = true; parts.unshift(catById[id].n || ''); id = catById[id].p; }
+      return parts.filter(Boolean).join(' › ');
+    }
+    var doneCount = 0, total = 0;
+    g.list.forEach(function (a) {
+      var pts = a.pts != null ? Number(a.pts) || 0 : 1;
+      total += pts;
+      if (a.done || marked('ach:' + a.id)) doneCount += pts;
+    });
+    var earned = gp && gp.points != null ? Number(gp.points) : doneCount;
+    var next = L_REWARDS.filter(function (n) { return n > earned; })[0];
+    var html = '<div class="lg"><div class="tiles">' +
+      tile('Legacy points earned', earned + (total >= earned ? ' <span class="dim">of ' + total + '</span>' : ''), 'Shared by your whole Battle.net account') +
+      tile('Next reward', next ? 'at ' + next : 'all earned', next ? (next - earned) + ' more point' + (next - earned === 1 ? '' : 's') + ' (rewards at 15, 25, 40 and 55)' : '') +
+      tile('Challenges done', g.list.filter(function (a) { return a.done; }).length + ' <span class="dim">of ' + g.list.length + '</span>', 'Read from the game ' + ago(g.t) + ' on ' + esc(game.from.d.name || '')) +
+      '</div>';
+    html += spendingHtml();
+    html += '<div class="dim" style="margin:14px 0 4px">These come straight from the game, and update each time a character logs out or types /reload. ' +
+      'Use a tick box to mark something done before then.</div>';
+
+    var order = [], byCat = {};
+    g.list.forEach(function (a) {
+      if (!byCat[a.cat]) { byCat[a.cat] = []; order.push(a.cat); }
+      byCat[a.cat].push(a);
+    });
+    order.forEach(function (cat) {
+      var list = byCat[cat];
+      var nDone = list.filter(function (a) { return a.done; }).length;
+      html += '<h3>' + esc(catPath(cat) || 'Other') + ' <span class="dim">(' + nDone + ' of ' + list.length + ' done)</span></h3><div class="wrap"><table><tbody>';
+      list.forEach(function (a) {
+        var mid = 'ach:' + a.id;
+        var status;
+        if (a.done) {
+          status = '<span class="ok">✓ ' + (a.by ? esc(a.by) : 'done') + '</span>' + (a.date ? ' <span class="dim">' + esc(a.date) + '</span>' : '');
+        } else {
+          status = pickerHtml(mid);
+        }
+        html += '<tr class="' + (a.crit.length > 1 ? 'grp' : '') + '"><td style="width:40%">' + (a.done || marked(mid) ? '<span class="ok">✓</span> ' : '') + esc(a.n || ('Challenge ' + a.id)) +
+          (a.pts > 1 ? ' <span class="dim">(' + a.pts + ' points)</span>' : '') + '</td><td class="req">' +
+          (a.crit.length > 1 ? a.crit.filter(function (k) { return k.done; }).length + ' of ' + a.crit.length + ' done' :
+            (a.crit.length === 1 && a.crit[0].rq > 1 ? num(a.crit[0].q) + ' / ' + num(a.crit[0].rq) : '')) +
+          '</td><td class="nowrap">' + status + '</td></tr>';
+        if (a.crit.length > 1) {
+          a.crit.forEach(function (k, i) {
+            var cid = 'crit:' + a.id + ':' + (i + 1);
+            var cs = k.done || a.done ? '<span class="ok">✓ done</span>' : pickerHtml(cid);
+            html += '<tr><td style="padding-left:24px">' + (k.done || a.done || marked(cid) ? '<span class="ok">✓</span> ' : '') + esc(k.n || ('Part ' + (i + 1))) + '</td><td class="req">' +
+              (k.rq > 1 ? num(k.q) + ' / ' + num(k.rq) : '') + '</td><td class="nowrap">' + cs + '</td></tr>';
+          });
+        }
+      });
+      html += '</tbody></table></div>';
+    });
+    html += '</div>';
+    main.innerHTML = html;
+    wireLegacy();
+  }
+
   function renderLegacy() {
+    var game = gameChallenges();
+    if (game) { renderLegacyGame(game); return; }
     var st = legacyState();
     var next = L_REWARDS.filter(function (n) { return n > st.done; })[0];
     var fac = myFaction(), horde = fac === 'Horde';
@@ -785,7 +917,9 @@
       tile('Next reward', next ? 'at ' + next : 'all earned', next ? (next - st.done) + ' more point' + (next - st.done === 1 ? '' : 's') + ' (rewards at 15, 25, 40 and 55)' : '') +
       tile('Spend limit', '16 per character', 'Earned points still count toward rewards') +
       '</div>';
-    html += '<div class="dim" style="margin-bottom:6px">Class levels and profession skill fill in from your characters. Tick the rest yourself, and pick which character did it if you like. Your in-game Legacy window (Y) is the true record.</div>';
+    html += spendingHtml();
+    html += '<div class="dim" style="margin:14px 0 6px">Class levels and profession skill fill in from your characters. Tick the rest yourself, and pick which character did it if you like. ' +
+      'With AltLedger 0.2.0 this list is read straight from the game instead. Your in-game Legacy window (Y) is the true record.</div>';
 
     // Classes
     html += '<h3>Classes <span class="dim">(27)</span></h3><div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
@@ -849,7 +983,10 @@
       '<a href="https://www.warcrafttavern.com/forever/guides/legacy/" target="_blank" rel="noopener noreferrer">Warcraft Tavern</a>. ' +
       'Warcraft Tavern counts the four PvP reputations as one point and Icy Veins as four; four of them make the stated total of 65.</div></div>';
     main.innerHTML = html;
+    wireLegacy();
+  }
 
+  function wireLegacy() {
     Array.prototype.forEach.call(main.querySelectorAll('input[data-lcheck]'), function (cb) {
       cb.addEventListener('change', function () {
         var id = cb.getAttribute('data-lcheck'), m = marked(id);

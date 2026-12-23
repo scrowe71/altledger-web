@@ -6,7 +6,7 @@ A private website for AltLedger: every WoW Forever character on all of your acco
 - **One character:** professions and other skills, equipped gear, bags, bank, mailbox (with expiry times) and known recipes.
 - **Items:** search every bag, bank, mailbox and equipped slot at once and see who holds how many, and where.
 - **Professions:** every character's profession levels side by side, plus "who can make it?" recipe search.
-- **Legacy:** all 65 Legacy point challenges. Class levels and profession skill fill in from your characters; tick the rest (each dungeon too) and pick which character did it.
+- **Legacy:** how each character spent their Legacy points, tree by tree, and every Legacy challenge with its parts (each dungeon, for example), read from the game by AltLedger 0.2.0. Tick boxes cover anything done since the last upload. Before 0.2.0 has run, the tab shows the 65 challenges from the guides, with class levels and profession skill filled in.
 - **Gold:** total gold, gold waiting in mail, gold by account and by character, and a day-by-day chart.
 - A warning appears when mailbox items expire within 3 days.
 
@@ -74,6 +74,7 @@ The installer prints `Website upload: on`, and a few seconds later the sync log 
 
 The version shows next to the AltLedger name on every page. It is `VERSION` in `src/index.js` (and `version` in `package.json`).
 
+- 1.2.0: each character's Legacy tree spending, and Legacy challenges read straight from the game (needs AltLedger 0.2.0).
 - 1.1.0: Legacy tab with tick boxes, version number on the pages, fix for empty lists from the addon.
 - 1.0.0: first release.
 
