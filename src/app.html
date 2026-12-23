@@ -199,6 +199,33 @@
   function byKey(key) { for (var i = 0; i < CHARS.length; i++) if (CHARS[i].key === key) return CHARS[i]; return null; }
 
   // ---------------------------------------------------------------- data
+  // The addon writes an empty list as {} and a list with gaps as an object with
+  // number keys, so turn every list back into a real array before using it.
+  function arr(x) {
+    if (Array.isArray(x)) return x;
+    if (!x || typeof x !== 'object') return [];
+    return Object.keys(x).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) { return x[k]; })
+      .filter(function (v) { return v && typeof v === 'object'; });
+  }
+  function obj(x) { return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }
+  function tidy(d) {
+    d = obj(d);
+    d.skills = arr(d.skills);
+    d.items = obj(d.items);
+    Object.keys(d.items).forEach(function (loc) {
+      var b = d.items[loc];
+      if (!b || typeof b !== 'object') { delete d.items[loc]; return; }
+      b.list = arr(b.list);
+    });
+    d.recipes = obj(d.recipes);
+    Object.keys(d.recipes).forEach(function (p) {
+      var r = d.recipes[p];
+      if (!r || typeof r !== 'object') { delete d.recipes[p]; return; }
+      r.list = arr(r.list);
+    });
+    return d;
+  }
+
   function load() {
     fetch('/api/data', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
       if (r.status === 401) { location.href = '/login'; return null; }
@@ -209,7 +236,7 @@
       DB = data;
       var snap = data.snapshot;
       CHARS = (snap && snap.characters || []).map(function (c) {
-        return { key: c.key, account: c.account || '?', lastUpdate: c.lastUpdate || (c.data && c.data.lastUpdate) || 0, d: c.data || {} };
+        return { key: c.key, account: c.account || '?', lastUpdate: c.lastUpdate || (c.data && c.data.lastUpdate) || 0, d: tidy(c.data) };
       });
       ITEMS = null;
       document.getElementById('sync').textContent = snap
