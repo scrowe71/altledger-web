@@ -82,6 +82,17 @@
   select.pick { padding: 4px 6px; font-size: 13px; max-width: 220px; }
   select.pick.done { border-color: #4f7a3a; color: var(--ok); }
   .lg h3 { margin: 18px 0 8px; color: var(--gold); font-size: 16px; }
+  .lg details.sec { margin-top: 10px; }
+  .lg details.sec > summary { cursor: pointer; color: var(--gold); font-size: 16px; font-weight: 600; padding: 6px 2px; list-style: none; user-select: none; }
+  .lg details.sec > summary::-webkit-details-marker { display: none; }
+  .lg details.sec > summary::before { content: '\25B8'; display: inline-block; width: 18px; color: var(--muted); transition: transform .15s; }
+  .lg details.sec[open] > summary::before { transform: rotate(90deg); }
+  .lg details.sec > summary .dim { font-weight: normal; }
+  .lg .tog { cursor: pointer; color: var(--muted); user-select: none; }
+  .lg .tog:hover { color: var(--text); }
+  .lg tr.sub.hide { display: none; }
+  .lg .allbtn { background: none; border: 1px solid var(--line2); color: var(--muted); border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; margin-left: 6px; }
+  .lg .allbtn:hover { color: var(--text); }
   .lg td.req { color: var(--muted); font-size: 13px; }
   .lg tr.grp td { background: var(--panel2); font-weight: 600; }
   .lg .src { margin-top: 18px; color: var(--dim); font-size: 12px; }
@@ -809,11 +820,32 @@
     return best;
   }
 
+  // Folding: which Legacy sections and multi-part challenges are open, kept in this browser.
+  var FOLD_KEY = 'altledger.legacyOpen';
+  var foldState = (function () { try { return JSON.parse(localStorage.getItem(FOLD_KEY)) || {}; } catch (e) { return {}; } })();
+  function isOpen(key, dflt) { return key in foldState ? !!foldState[key] : !!dflt; }
+  function setOpen(key, open) {
+    foldState[key] = !!open;
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(foldState)); } catch (e) {}
+  }
+  function secOpen(key, title, extra, dflt) {
+    return '<details class="sec" data-sec="' + esc(key) + '"' + (isOpen(key, dflt) ? ' open' : '') + '><summary>' + title +
+      (extra ? ' <span class="dim">' + extra + '</span>' : '') + '</summary>';
+  }
+  function partsToggle(key, label) {
+    return '<span class="tog" data-tog="' + esc(key) + '">' + (isOpen(key) ? '\u25BE ' : '\u25B8 ') + label + '</span>';
+  }
+  function subRow(key) { return '<tr class="sub' + (isOpen(key) ? '' : ' hide') + '" data-of="' + esc(key) + '">'; }
+  function foldBar() {
+    return '<div style="margin:12px 0 0">' + '<span class="dim">Sections:</span>' +
+      '<button class="allbtn" data-all="1">Open all</button><button class="allbtn" data-all="0">Close all</button></div>';
+  }
+
   function spendingHtml() {
     var withData = CHARS.filter(function (c) { return c.d.legacy && c.d.legacy.trees.length; });
-    var html = '<h3>How each character spent their points</h3>';
+    var html = secOpen('spending', 'How each character spent their points', withData.length + ' of ' + CHARS.length + ' characters read', true);
     if (!withData.length) {
-      return html + '<div class="dim">Install AltLedger 0.2.0, then log in on each character once. Their Legacy trees show here.</div>';
+      return html + '<div class="dim">Install AltLedger 0.2.0, then log in on each character once. Their Legacy trees show here.</div></details>';
     }
     var treeNames = [];
     withData.forEach(function (c) { c.d.legacy.trees.forEach(function (t) { if (treeNames.indexOf(t.n) < 0) treeNames.push(t.n); }); });
@@ -839,7 +871,7 @@
       html += '<div class="dim" style="margin-top:6px">Not read yet: ' + missing.map(function (c) { return esc(c.d.name || c.key); }).join(', ') +
         '. Log in on them once with AltLedger 0.2.0.</div>';
     }
-    return html;
+    return html + '</details>';
   }
 
   function renderLegacyGame(game) {
@@ -864,7 +896,7 @@
       tile('Next reward', next ? 'at ' + next : 'all earned', next ? (next - earned) + ' more point' + (next - earned === 1 ? '' : 's') + ' (rewards at 15, 25, 40 and 55)' : '') +
       tile('Challenges done', g.list.filter(function (a) { return a.done; }).length + ' <span class="dim">of ' + g.list.length + '</span>', 'Read from the game ' + ago(g.t) + ' on ' + esc(game.from.d.name || '')) +
       '</div>';
-    html += spendingHtml();
+    html += foldBar() + spendingHtml();
     html += '<div class="dim" style="margin:14px 0 4px">These come straight from the game, and update each time a character logs out or types /reload. ' +
       'Use a tick box to mark something done before then.</div>';
 
@@ -876,7 +908,7 @@
     order.forEach(function (cat) {
       var list = byCat[cat];
       var nDone = list.filter(function (a) { return a.done; }).length;
-      html += '<h3>' + esc(catPath(cat) || 'Other') + ' <span class="dim">(' + nDone + ' of ' + list.length + ' done)</span></h3><div class="wrap"><table><tbody>';
+      html += secOpen('cat:' + cat, esc(catPath(cat) || 'Other'), nDone + ' of ' + list.length + ' done') + '<div class="wrap"><table><tbody>';
       list.forEach(function (a) {
         var mid = 'ach:' + a.id;
         var status;
@@ -887,19 +919,19 @@
         }
         html += '<tr class="' + (a.crit.length > 1 ? 'grp' : '') + '"><td style="width:40%">' + (a.done || marked(mid) ? '<span class="ok">✓</span> ' : '') + esc(a.n || ('Challenge ' + a.id)) +
           (a.pts > 1 ? ' <span class="dim">(' + a.pts + ' points)</span>' : '') + '</td><td class="req">' +
-          (a.crit.length > 1 ? a.crit.filter(function (k) { return k.done; }).length + ' of ' + a.crit.length + ' done' :
+          (a.crit.length > 1 ? partsToggle(mid, a.crit.filter(function (k) { return k.done; }).length + ' of ' + a.crit.length + ' done') :
             (a.crit.length === 1 && a.crit[0].rq > 1 ? num(a.crit[0].q) + ' / ' + num(a.crit[0].rq) : '')) +
           '</td><td class="nowrap">' + status + '</td></tr>';
         if (a.crit.length > 1) {
           a.crit.forEach(function (k, i) {
             var cid = 'crit:' + a.id + ':' + (i + 1);
             var cs = k.done || a.done ? '<span class="ok">✓ done</span>' : pickerHtml(cid);
-            html += '<tr><td style="padding-left:24px">' + (k.done || a.done || marked(cid) ? '<span class="ok">✓</span> ' : '') + esc(k.n || ('Part ' + (i + 1))) + '</td><td class="req">' +
+            html += subRow(mid) + '<td style="padding-left:24px">' + (k.done || a.done || marked(cid) ? '<span class="ok">✓</span> ' : '') + esc(k.n || ('Part ' + (i + 1))) + '</td><td class="req">' +
               (k.rq > 1 ? num(k.q) + ' / ' + num(k.rq) : '') + '</td><td class="nowrap">' + cs + '</td></tr>';
           });
         }
       });
-      html += '</tbody></table></div>';
+      html += '</tbody></table></div></details>';
     });
     html += '</div>';
     main.innerHTML = html;
@@ -917,12 +949,13 @@
       tile('Next reward', next ? 'at ' + next : 'all earned', next ? (next - st.done) + ' more point' + (next - st.done === 1 ? '' : 's') + ' (rewards at 15, 25, 40 and 55)' : '') +
       tile('Spend limit', '16 per character', 'Earned points still count toward rewards') +
       '</div>';
-    html += spendingHtml();
+    function doneIn(prefix) { return Object.keys(st.rows).filter(function (k) { return k.indexOf(prefix) === 0 && st.rows[k]; }).length; }
+    html += foldBar() + spendingHtml();
     html += '<div class="dim" style="margin:14px 0 6px">Class levels and profession skill fill in from your characters. Tick the rest yourself, and pick which character did it if you like. ' +
       'With AltLedger 0.2.0 this list is read straight from the game instead. Your in-game Legacy window (Y) is the true record.</div>';
 
     // Classes
-    html += '<h3>Classes <span class="dim">(27)</span></h3><div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
+    html += secOpen('m:classes', 'Classes', doneIn('class:') + ' of 27 done') + '<div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
       L_CLASS_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
     L_CLASSES.forEach(function (k) {
       var b = bestClass(k[0]), lvl = b ? Number(b.d.level) || 0 : 0;
@@ -933,10 +966,10 @@
           return '<td>' + pickerHtml(id) + '</td>';
         }).join('') + '</tr>';
     });
-    html += '</tbody></table></div>';
+    html += '</tbody></table></div></details>';
 
     // Tradeskills
-    html += '<h3>Tradeskills <span class="dim">(18)</span></h3><div class="wrap"><table><thead><tr><th>Profession</th><th>Best character</th>' +
+    html += secOpen('m:trades', 'Tradeskills', doneIn('trade:') + ' of 18 done') + '<div class="wrap"><table><thead><tr><th>Profession</th><th>Best character</th>' +
       L_TRADE_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
     L_TRADES.forEach(function (n) {
       var b = bestTrade(n), r = b ? b.r : 0;
@@ -947,13 +980,14 @@
           return '<td>' + pickerHtml(id) + '</td>';
         }).join('') + '</tr>';
     });
-    html += '</tbody></table></div>';
+    html += '</tbody></table></div></details>';
 
     function listTable(title, count, rows) {
-      return '<h3>' + title + ' <span class="dim">(' + count + ')</span></h3><div class="wrap"><table><tbody>' +
+      var nd = rows.filter(function (r) { return st.rows[r[0]]; }).length;
+      return secOpen('m:' + title, title, nd + ' of ' + count + ' done') + '<div class="wrap"><table><tbody>' +
         rows.map(function (r) {
           return '<tr><td style="width:34%">' + (st.rows[r[0]] ? '<span class="ok">✓</span> ' : '') + esc(r[1]) + '</td><td class="req">' + esc(r[2]) + '</td><td class="nowrap" style="width:230px">' + pickerHtml(r[0]) + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div></details>';
     }
     html += listTable('PvP ranks', 5, L_RANKS.map(function (r) {
       return ['pvp:rank' + r[0], 'Rank ' + r[0], 'Reach ' + (horde ? r[2] : r[1]) + ' in the honor system'];
@@ -964,20 +998,20 @@
     L_OTHER.forEach(function (g) { html += listTable(g.title, g.items.length, g.items); });
 
     // Dungeons
-    html += '<h3>Dungeons <span class="dim">(3)</span></h3><div class="wrap"><table><tbody>';
+    html += secOpen('m:dungeons', 'Dungeons', doneIn('dungeons:') + ' of 3 done') + '<div class="wrap"><table><tbody>';
     L_DUNGEONS.forEach(function (g) {
       var gid = 'dungeons:' + g[0];
       var n = g[2].filter(function (d) { return !!marked('dungeon:' + g[0] + ':' + d[0]); }).length;
       var gm = marked(gid);
       html += '<tr class="grp"><td>' + (st.rows[gid] ? '<span class="ok">✓</span> ' : '') + esc(g[1]) + '</td><td class="req">' +
-        n + ' of ' + g[2].length + ' dungeons done' + '</td><td>' +
+        partsToggle(gid, n + ' of ' + g[2].length + ' dungeons done') + '</td><td>' +
         (n === g[2].length && !gm ? '<span class="ok">✓ all dungeons done</span>' : pickerHtml(gid)) + '</td></tr>';
       g[2].forEach(function (d) {
         var id = 'dungeon:' + g[0] + ':' + d[0];
-        html += '<tr><td style="padding-left:24px">' + (marked(id) ? '<span class="ok">✓</span> ' : '') + esc(d[0]) + '</td><td class="req">Kill ' + esc(d[1]) + '</td><td>' + pickerHtml(id) + '</td></tr>';
+        html += subRow(gid) + '<td style="padding-left:24px">' + (marked(id) ? '<span class="ok">✓</span> ' : '') + esc(d[0]) + '</td><td class="req">Kill ' + esc(d[1]) + '</td><td>' + pickerHtml(id) + '</td></tr>';
       });
     });
-    html += '</tbody></table></div>';
+    html += '</tbody></table></div></details>';
 
     html += '<div class="src">Challenge list from <a href="https://www.icy-veins.com/wow-forever/legacy-system" target="_blank" rel="noopener noreferrer">Icy Veins</a> and ' +
       '<a href="https://www.warcrafttavern.com/forever/guides/legacy/" target="_blank" rel="noopener noreferrer">Warcraft Tavern</a>. ' +
@@ -987,6 +1021,25 @@
   }
 
   function wireLegacy() {
+    Array.prototype.forEach.call(main.querySelectorAll('details.sec'), function (d) {
+      d.addEventListener('toggle', function () { setOpen(d.getAttribute('data-sec'), d.open); });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-tog]'), function (t) {
+      t.addEventListener('click', function () {
+        var key = t.getAttribute('data-tog'), open = !isOpen(key);
+        setOpen(key, open);
+        t.firstChild.nodeValue = (open ? '\u25BE ' : '\u25B8 ') + t.firstChild.nodeValue.slice(2);
+        Array.prototype.forEach.call(main.querySelectorAll('tr.sub'), function (r) {
+          if (r.getAttribute('data-of') === key) r.classList.toggle('hide', !open);
+        });
+      });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-all]'), function (b) {
+      b.addEventListener('click', function () {
+        var open = b.getAttribute('data-all') === '1';
+        Array.prototype.forEach.call(main.querySelectorAll('details.sec'), function (d) { d.open = open; setOpen(d.getAttribute('data-sec'), open); });
+      });
+    });
     Array.prototype.forEach.call(main.querySelectorAll('input[data-lcheck]'), function (cb) {
       cb.addEventListener('change', function () {
         var id = cb.getAttribute('data-lcheck'), m = marked(id);
