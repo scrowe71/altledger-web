@@ -13,7 +13,7 @@ import APP_HTML from './app.html';
 import LOGIN_HTML from './login.html';
 
 // Shown next to the AltLedger name on every page. Raise it with each change.
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 
 const COOKIE = 'al_session';
 const SESSION_DAYS = 30;

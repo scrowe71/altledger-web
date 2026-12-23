@@ -74,6 +74,7 @@ The installer prints `Website upload: on`, and a few seconds later the sync log 
 
 The version shows next to the AltLedger name on every page. It is `VERSION` in `src/index.js` (and `version` in `package.json`).
 
+- 1.3.1: a challenge's part count includes the parts you ticked yourself.
 - 1.3.0: Legacy sections fold up (click a heading), multi-part challenges fold their parts, Open all and Close all buttons. The page remembers what you left open.
 - 1.2.0: each character's Legacy tree spending, and Legacy challenges read straight from the game (needs AltLedger 0.2.0).
 - 1.1.0: Legacy tab with tick boxes, version number on the pages, fix for empty lists from the addon.

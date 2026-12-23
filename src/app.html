@@ -919,7 +919,7 @@
         }
         html += '<tr class="' + (a.crit.length > 1 ? 'grp' : '') + '"><td style="width:40%">' + (a.done || marked(mid) ? '<span class="ok">✓</span> ' : '') + esc(a.n || ('Challenge ' + a.id)) +
           (a.pts > 1 ? ' <span class="dim">(' + a.pts + ' points)</span>' : '') + '</td><td class="req">' +
-          (a.crit.length > 1 ? partsToggle(mid, a.crit.filter(function (k) { return k.done; }).length + ' of ' + a.crit.length + ' done') :
+          (a.crit.length > 1 ? partsToggle(mid, a.crit.filter(function (k, i) { return k.done || marked('crit:' + a.id + ':' + (i + 1)); }).length + ' of ' + a.crit.length + ' done') :
             (a.crit.length === 1 && a.crit[0].rq > 1 ? num(a.crit[0].q) + ' / ' + num(a.crit[0].rq) : '')) +
           '</td><td class="nowrap">' + status + '</td></tr>';
         if (a.crit.length > 1) {
