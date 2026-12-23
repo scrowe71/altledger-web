@@ -6,6 +6,7 @@ A private website for AltLedger: every WoW Forever character on all of your acco
 - **One character:** professions and other skills, equipped gear, bags, bank, mailbox (with expiry times) and known recipes.
 - **Items:** search every bag, bank, mailbox and equipped slot at once and see who holds how many, and where.
 - **Professions:** every character's profession levels side by side, plus "who can make it?" recipe search.
+- **Legacy:** all 65 Legacy point challenges. Class levels and profession skill fill in from your characters; tick the rest (each dungeon too) and pick which character did it.
 - **Gold:** total gold, gold waiting in mail, gold by account and by character, and a day-by-day chart.
 - A warning appears when mailbox items expire within 3 days.
 
@@ -69,9 +70,16 @@ The installer prints `Website upload: on`, and a few seconds later the sync log 
 - Item names link to Wowhead's WoW Forever database. Change `ITEM_LINK_BASE` in `wrangler.toml` to use another site.
 - Watch live logs with `npx wrangler tail`.
 
+## Versions
+
+The version shows next to the AltLedger name on every page. It is `VERSION` in `src/index.js` (and `version` in `package.json`).
+
+- 1.1.0: Legacy tab with tick boxes, version number on the pages, fix for empty lists from the addon.
+- 1.0.0: first release.
+
 ## How it works
 
 - `POST /api/upload` with `Authorization: Bearer <UPLOAD_TOKEN>` takes the `AltLedger-AllCharacters.json` that the sync writes. An upload with no characters is refused, so the site keeps what it had.
-- Workers KV (binding `DATA`) holds the latest upload (`snapshot`) and each day's gold and level per character (`history`, 400 days).
+- Workers KV (binding `DATA`) holds the latest upload (`snapshot`), each day's gold and level per character (`history`, 400 days) and your Legacy ticks (`legacy`). `POST /api/legacy` saves a tick and needs you signed in.
 - Signing in sets a cookie for 30 days, signed with the site password. Ten wrong passwords from one address lock sign-in for 15 minutes.
 - The page is plain HTML and JavaScript inside the Worker (`src/app.html`), with no other services.

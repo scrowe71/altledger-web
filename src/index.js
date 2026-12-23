@@ -6,10 +6,14 @@
 // KV keys (binding DATA):
 //   snapshot       the latest upload: { receivedAt, syncTime, characters: [...] }
 //   history        daily gold and level per character: { days: { "YYYY-MM-DD": { key: { m, l } } } }
+//   legacy         Legacy challenges marked by hand: { checks: { id: { by, at } } }
 //   fail:<ip>      failed sign-in count, expires after 15 minutes
 
 import APP_HTML from './app.html';
 import LOGIN_HTML from './login.html';
+
+// Shown next to the AltLedger name on every page. Raise it with each change.
+const VERSION = '1.1.0';
 
 const COOKIE = 'al_session';
 const SESSION_DAYS = 30;
@@ -35,7 +39,7 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method;
 
-  if (path === '/health') return text('ok');
+  if (path === '/health') return text(`ok ${VERSION}`);
   if (path === '/robots.txt') return text('User-agent: *\nDisallow: /\n');
 
   if (path === '/api/upload') {
@@ -64,15 +68,23 @@ async function route(request, env) {
   if (path === '/api/data') {
     if (!signedIn) return json({ error: 'Sign in first.' }, 401);
     if (method !== 'GET') return json({ error: 'Use GET.' }, 405);
-    const [snapshot, history] = await Promise.all([
+    const [snapshot, history, legacy] = await Promise.all([
       env.DATA.get('snapshot', 'json'),
       env.DATA.get('history', 'json'),
+      env.DATA.get('legacy', 'json'),
     ]);
     return json({
       snapshot: snapshot || null,
       history: history || { days: {} },
+      legacy: legacy || { checks: {} },
       itemLinkBase: env.ITEM_LINK_BASE || '',
     });
+  }
+
+  if (path === '/api/legacy') {
+    if (!signedIn) return json({ error: 'Sign in first.' }, 401);
+    if (method !== 'POST') return json({ error: 'Use POST.' }, 405);
+    return saveLegacy(request, env, url);
   }
 
   if (path === '/') {
@@ -165,6 +177,30 @@ function dayKey(unixSeconds, timeZone) {
 }
 
 // ---------------------------------------------------------------------------
+// Legacy challenges marked by hand
+// ---------------------------------------------------------------------------
+// Body: { id, done, by }. done=false clears the mark. by is a character key or "".
+async function saveLegacy(request, env, url) {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== url.origin) return json({ error: 'Wrong origin.' }, 403);
+  if (!(request.headers.get('Content-Type') || '').includes('application/json')) {
+    return json({ error: 'Send JSON.' }, 415);
+  }
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'That is not valid JSON.' }, 400); }
+  const id = typeof body.id === 'string' ? body.id : '';
+  if (!/^[a-z]+:[^\u0000-\u001f]{1,120}$/i.test(id)) return json({ error: 'Unknown challenge.' }, 400);
+  const by = typeof body.by === 'string' ? body.by.slice(0, 120) : '';
+
+  const legacy = (await env.DATA.get('legacy', 'json')) || { checks: {} };
+  if (!legacy.checks || typeof legacy.checks !== 'object') legacy.checks = {};
+  if (body.done) legacy.checks[id] = { by, at: Math.floor(Date.now() / 1000) };
+  else delete legacy.checks[id];
+  await env.DATA.put('legacy', JSON.stringify(legacy));
+  return json({ ok: true, legacy });
+}
+
+// ---------------------------------------------------------------------------
 // Sign-in
 // ---------------------------------------------------------------------------
 async function login(request, env) {
@@ -247,7 +283,7 @@ const SECURITY_HEADERS = {
 };
 
 function html(body, status = 200) {
-  return new Response(body, {
+  return new Response(body.replaceAll('{{VERSION}}', VERSION), {
     status,
     headers: {
       ...SECURITY_HEADERS,

@@ -18,6 +18,7 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 14px 20px; border-bottom: 1px solid var(--line);
            background: linear-gradient(#211b13, #17130e); position: sticky; top: 0; z-index: 5; }
   header h1 { margin: 0; font-size: 20px; color: var(--gold); letter-spacing: .5px; }
+  header h1 .ver { font-size: 12px; color: var(--dim); font-weight: normal; letter-spacing: 0; }
   header .sync { color: var(--muted); font-size: 13px; }
   header .spacer { flex: 1; }
   header a.out { color: var(--muted); font-size: 13px; }
@@ -77,12 +78,19 @@
   .empty { color: var(--muted); padding: 30px; text-align: center; }
   details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
   svg text { fill: var(--muted); font-size: 11px; }
+  .ok { color: var(--ok); }
+  select.pick { padding: 4px 6px; font-size: 13px; max-width: 220px; }
+  select.pick.done { border-color: #4f7a3a; color: var(--ok); }
+  .lg h3 { margin: 18px 0 8px; color: var(--gold); font-size: 16px; }
+  .lg td.req { color: var(--muted); font-size: 13px; }
+  .lg tr.grp td { background: var(--panel2); font-weight: 600; }
+  .lg .src { margin-top: 18px; color: var(--dim); font-size: 12px; }
   @media (max-width: 640px) { main, header, nav { padding-left: 10px; padding-right: 10px; } .barrow { grid-template-columns: 110px 1fr 110px; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>AltLedger</h1>
+  <h1>AltLedger <span class="ver">v{{VERSION}}</span></h1>
   <span class="sync" id="sync">Loading…</span>
   <span class="spacer"></span>
   <a class="out" href="/logout">Sign out</a>
@@ -92,6 +100,7 @@
   <button data-tab="items">Items</button>
   <button data-tab="profs">Professions</button>
   <button data-tab="gold">Gold</button>
+  <button data-tab="legacy">Legacy</button>
 </nav>
 <main id="main"><div class="empty">Loading…</div></main>
 
@@ -252,7 +261,7 @@
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (h.indexOf('char/') === 0) { renderChar(h.slice(5)); markTab(null); return; }
-    if (['chars', 'items', 'profs', 'gold'].indexOf(h) >= 0) state.tab = h;
+    if (['chars', 'items', 'profs', 'gold', 'legacy'].indexOf(h) >= 0) state.tab = h;
     markTab(state.tab);
     if (!DB) return;
     if (!CHARS.length) {
@@ -260,7 +269,7 @@
         'On your PC, log out of a character (or type /reload) and give the sync a few seconds.</div>';
       return;
     }
-    ({ chars: renderChars, items: renderItems, profs: renderProfs, gold: renderGold })[state.tab]();
+    ({ chars: renderChars, items: renderItems, profs: renderProfs, gold: renderGold, legacy: renderLegacy })[state.tab]();
   }
   function markTab(tab) {
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
@@ -644,6 +653,233 @@
       '<text x="' + L + '" y="' + (H - 6) + '">' + esc(series[0].day) + '</text>' +
       '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(series[series.length - 1].day) + '</text>' +
       '<polyline points="' + pts + '" fill="none" stroke="#c9952e" stroke-width="2"/>' + dots + '</svg>';
+  }
+
+
+  // ---------------------------------------------------------------- legacy
+  // Season 1 challenges, from Icy Veins and Warcraft Tavern (Dec 2026). 65 in all, 1 point each.
+  var L_CLASSES = [['DRUID', 'Druid'], ['HUNTER', 'Hunter'], ['MAGE', 'Mage'], ['PALADIN', 'Paladin'], ['PRIEST', 'Priest'],
+    ['ROGUE', 'Rogue'], ['SHAMAN', 'Shaman'], ['WARLOCK', 'Warlock'], ['WARRIOR', 'Warrior']];
+  var L_CLASS_TIERS = [[25, 'Novice'], [45, 'Experienced'], [60, 'Master']];
+  var L_TRADES = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Leatherworking', 'Tailoring'];
+  var L_TRADE_TIERS = [[150, 'Journeyman'], [225, 'Expert'], [300, 'Artisan']];
+  var L_RANKS = [[3, 'Sergeant', 'Sergeant'], [7, 'Knight-Lieutenant', 'Blood Guard'], [10, 'Lieutenant Commander', 'Champion'],
+    [13, 'Field Marshal', 'Warlord'], [14, 'Grand Marshal', 'High Warlord']];
+  var L_REPS = [['av', 'Master of Alterac Valley', 'Stormpike Guard', 'Frostwolf Clan'],
+    ['ab', 'Master of Arathi Basin', 'League of Arathor', 'The Defilers'],
+    ['wsg', 'Master of Warsong Gulch', 'Silverwing Sentinels', 'Warsong Outriders'],
+    ['ds', 'Master of Darkspear Islands', 'Theramore Expeditionary Force', 'Darkspear Raiders']];
+  var L_OTHER = [
+    { title: 'Field of Honor Journey', items: [
+      ['foh:4', 'Field of Honor: Week 4', 'Complete week 4 of the Field of Honor Journey'],
+      ['foh:7', 'Field of Honor: Week 7', 'Complete week 7 of the Field of Honor Journey'],
+      ['foh:10', 'Field of Honor: Week 10', 'Complete week 10 of the Field of Honor Journey']] },
+    { title: 'Adventure', items: [
+      ['adv:explore', 'Explore Azeroth', 'Earn the Explore Azeroth achievement on one character'],
+      ['adv:quest', 'Questline', 'Complete the chain from An Earnest Proposition to Saving the Best for Last (Lord Valthalak)']] },
+    { title: 'Raids', items: [
+      ['raid:hyjal', 'Conqueror of the Wilds', 'Defeat every encounter in Hyjal Summit'],
+      ['raid:barrow', 'Conqueror of the Deeps', 'Defeat every encounter in Barrow Deeps'],
+      ['raid:onyxia', 'Conqueror of the Lair', 'Defeat Onyxia in Onyxia\u2019s Lair']] }
+  ];
+  var L_DUNGEONS = [
+    ['novice', 'Novice Spelunker', [['Ragefire Chasm or Hall of Thanes', 'Bazzalan or Durgen Dirgehammer'], ['Ruins of Lordaeron', 'Rath\u2019mael'],
+      ['Wailing Caverns', 'Mutanus the Devourer'], ['The Deadmines', 'Edwin VanCleef'], ['Shadowfang Keep', 'Archmage Arugal'],
+      ['Excavation Site: Wetlands', 'Relic Guardian']]],
+    ['experienced', 'Experienced Spelunker', [['City of Dalaran', 'Shade of the Archmage'], ['Blackfathom Deeps', 'Aku\u2019mai'],
+      ['Gnomeregan', 'Mekgineer Thermaplugg'], ['The Drowned City', 'Min\u2019oth the Serpent'],
+      ['Scarlet Monastery: Graveyard', 'Bloodmage Thalnos'], ['Scarlet Monastery: Library', 'Arcanist Doan'],
+      ['Scarlet Monastery: Armory', 'Herod'], ['Scarlet Monastery: Cathedral', 'Scarlet Commander Mograine'],
+      ['Razorfen Kraul', 'Charlga Razorflank'], ['Krol\u2019dok Stronghold', 'Overlord Mugg']]],
+    ['master', 'Master Spelunker', [['Razorfen Downs', 'Amnennar the Coldbringer'], ['Uldaman', 'Archaedas'],
+      ['Zul\u2019Farrak', 'Chief Ukorz Sandscalp'], ['Maraudon', 'Princess Theradras'], ['Alcaz Prison', 'Blazeroar'],
+      ['The Temple of Atal\u2019Hakkar', 'Shade of Eranikus'], ['Blackrock Depths', 'Emperor Dagran Thaurissan'],
+      ['Blackmaw Hold', 'Varrox Bleakhoof'], ['Lower Blackrock Spire', 'Overlord Wyrmthalak'],
+      ['Upper Blackrock Spire', 'General Drakkisath'], ['Scholomance', 'Darkmaster Gandling'],
+      ['Stratholme: Live', 'Balnazzar'], ['Stratholme: Dead', 'Baron Rivendare'], ['Dire Maul: East', 'Alzzin the Wildshaper'],
+      ['Dire Maul: North', 'King Gordok'], ['Dire Maul: West', 'Imol\u2019thar'], ['The Shaper\u2019s Terrace', 'Nanaya']]]
+  ];
+  var L_REWARDS = [15, 25, 40, 55];
+  var L_TOTAL = 65;
+
+  function checks() { return (DB.legacy && DB.legacy.checks) || {}; }
+  function marked(id) { return checks()[id] || null; }
+
+  function bestClass(cf) {
+    var best = null;
+    CHARS.forEach(function (c) {
+      if ((c.d.classFile || '').toUpperCase() !== cf) return;
+      if (!best || (Number(c.d.level) || 0) > (Number(best.d.level) || 0)) best = c;
+    });
+    return best;
+  }
+  function bestTrade(name) {
+    var best = null, rank = 0;
+    CHARS.forEach(function (c) {
+      professions(c.d).forEach(function (p) {
+        if (p.n === name && (Number(p.r) || 0) > rank) { rank = Number(p.r) || 0; best = c; }
+      });
+    });
+    return best ? { c: best, r: rank } : null;
+  }
+  function myFaction() {
+    var h = 0, a = 0;
+    CHARS.forEach(function (c) { if (c.d.faction === 'Horde') h++; else if (c.d.faction === 'Alliance') a++; });
+    return h >= a ? 'Horde' : 'Alliance';
+  }
+
+  // A row's status: an automatic result from the data, else the hand mark, else a picker.
+  // A checkbox to mark a challenge done, and once it's ticked, a list to say which character did it.
+  function pickerHtml(id) {
+    var m = marked(id);
+    var html = '<label class="chk"><input type="checkbox" data-lcheck="' + esc(id) + '"' + (m ? ' checked' : '') + '> done</label>';
+    if (m) {
+      var opts = '<option value="">any character</option>';
+      CHARS.slice().sort(function (a, b) { return (a.d.name || '').localeCompare(b.d.name || ''); }).forEach(function (c) {
+        opts += '<option value="' + esc(c.key) + '"' + (m.by === c.key ? ' selected' : '') + '>' + esc(c.d.name || c.key) + '</option>';
+      });
+      if (m.by && !byKey(m.by)) opts += '<option value="' + esc(m.by) + '" selected>' + esc(m.by.split('-')[0]) + '</option>';
+      html += ' <select class="pick done" data-lby="' + esc(id) + '" title="Which character did it">' + opts + '</select>';
+    }
+    return '<span class="nowrap">' + html + '</span>';
+  }
+  function markText(m) {
+    if (!m) return '';
+    var c = m.by && byKey(m.by);
+    return c ? charName(c) : (m.by ? esc(m.by.split('-')[0]) : 'Done');
+  }
+
+  function legacyState() {
+    var done = 0, rows = {};
+    function put(id, ok) { rows[id] = ok; if (ok) done++; }
+    L_CLASSES.forEach(function (k) {
+      var b = bestClass(k[0]);
+      L_CLASS_TIERS.forEach(function (t) {
+        var id = 'class:' + k[0] + ':' + t[0];
+        put(id, !!marked(id) || !!(b && (Number(b.d.level) || 0) >= t[0]));
+      });
+    });
+    L_TRADES.forEach(function (n) {
+      var b = bestTrade(n);
+      L_TRADE_TIERS.forEach(function (t) {
+        var id = 'trade:' + n + ':' + t[0];
+        put(id, !!marked(id) || !!(b && b.r >= t[0]));
+      });
+    });
+    L_RANKS.forEach(function (r) { var id = 'pvp:rank' + r[0]; put(id, !!marked(id)); });
+    L_REPS.forEach(function (r) { var id = 'rep:' + r[0]; put(id, !!marked(id)); });
+    L_OTHER.forEach(function (g) { g.items.forEach(function (it) { put(it[0], !!marked(it[0])); }); });
+    L_DUNGEONS.forEach(function (g) {
+      var all = g[2].every(function (d) { return !!marked('dungeon:' + g[0] + ':' + d[0]); });
+      put('dungeons:' + g[0], !!marked('dungeons:' + g[0]) || all);
+    });
+    return { done: done, rows: rows };
+  }
+
+  function renderLegacy() {
+    var st = legacyState();
+    var next = L_REWARDS.filter(function (n) { return n > st.done; })[0];
+    var fac = myFaction(), horde = fac === 'Horde';
+    var html = '<div class="lg"><div class="tiles">' +
+      tile('Legacy points earned', st.done + ' <span class="dim">of ' + L_TOTAL + '</span>', 'One point per challenge, shared by your whole Battle.net account') +
+      tile('Next reward', next ? 'at ' + next : 'all earned', next ? (next - st.done) + ' more point' + (next - st.done === 1 ? '' : 's') + ' (rewards at 15, 25, 40 and 55)' : '') +
+      tile('Spend limit', '16 per character', 'Earned points still count toward rewards') +
+      '</div>';
+    html += '<div class="dim" style="margin-bottom:6px">Class levels and profession skill fill in from your characters. Tick the rest yourself, and pick which character did it if you like. Your in-game Legacy window (Y) is the true record.</div>';
+
+    // Classes
+    html += '<h3>Classes <span class="dim">(27)</span></h3><div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
+      L_CLASS_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
+    L_CLASSES.forEach(function (k) {
+      var b = bestClass(k[0]), lvl = b ? Number(b.d.level) || 0 : 0;
+      html += '<tr><td style="color:' + (CLASS_COLOR[k[0]] || '') + '">' + k[1] + '</td><td>' + (b ? charName(b) + ' <span class="dim">' + lvl + '</span>' : '<span class="dim">none yet</span>') + '</td>' +
+        L_CLASS_TIERS.map(function (t) {
+          var id = 'class:' + k[0] + ':' + t[0];
+          if (lvl >= t[0]) return '<td class="ok">✓ ' + charName(b) + '</td>';
+          return '<td>' + pickerHtml(id) + '</td>';
+        }).join('') + '</tr>';
+    });
+    html += '</tbody></table></div>';
+
+    // Tradeskills
+    html += '<h3>Tradeskills <span class="dim">(18)</span></h3><div class="wrap"><table><thead><tr><th>Profession</th><th>Best character</th>' +
+      L_TRADE_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
+    L_TRADES.forEach(function (n) {
+      var b = bestTrade(n), r = b ? b.r : 0;
+      html += '<tr><td>' + n + '</td><td>' + (b ? charName(b.c) + ' <span class="dim">' + r + '</span>' : '<span class="dim">none yet</span>') + '</td>' +
+        L_TRADE_TIERS.map(function (t) {
+          var id = 'trade:' + n + ':' + t[0];
+          if (r >= t[0]) return '<td class="ok">✓ ' + charName(b.c) + '</td>';
+          return '<td>' + pickerHtml(id) + '</td>';
+        }).join('') + '</tr>';
+    });
+    html += '</tbody></table></div>';
+
+    function listTable(title, count, rows) {
+      return '<h3>' + title + ' <span class="dim">(' + count + ')</span></h3><div class="wrap"><table><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td style="width:34%">' + (st.rows[r[0]] ? '<span class="ok">✓</span> ' : '') + esc(r[1]) + '</td><td class="req">' + esc(r[2]) + '</td><td class="nowrap" style="width:230px">' + pickerHtml(r[0]) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    html += listTable('PvP ranks', 5, L_RANKS.map(function (r) {
+      return ['pvp:rank' + r[0], 'Rank ' + r[0], 'Reach ' + (horde ? r[2] : r[1]) + ' in the honor system'];
+    }));
+    html += listTable('PvP reputation', 4, L_REPS.map(function (r) {
+      return ['rep:' + r[0], r[1], 'Exalted with ' + (horde ? r[3] : r[2])];
+    }));
+    L_OTHER.forEach(function (g) { html += listTable(g.title, g.items.length, g.items); });
+
+    // Dungeons
+    html += '<h3>Dungeons <span class="dim">(3)</span></h3><div class="wrap"><table><tbody>';
+    L_DUNGEONS.forEach(function (g) {
+      var gid = 'dungeons:' + g[0];
+      var n = g[2].filter(function (d) { return !!marked('dungeon:' + g[0] + ':' + d[0]); }).length;
+      var gm = marked(gid);
+      html += '<tr class="grp"><td>' + (st.rows[gid] ? '<span class="ok">✓</span> ' : '') + esc(g[1]) + '</td><td class="req">' +
+        n + ' of ' + g[2].length + ' dungeons done' + '</td><td>' +
+        (n === g[2].length && !gm ? '<span class="ok">✓ all dungeons done</span>' : pickerHtml(gid)) + '</td></tr>';
+      g[2].forEach(function (d) {
+        var id = 'dungeon:' + g[0] + ':' + d[0];
+        html += '<tr><td style="padding-left:24px">' + (marked(id) ? '<span class="ok">✓</span> ' : '') + esc(d[0]) + '</td><td class="req">Kill ' + esc(d[1]) + '</td><td>' + pickerHtml(id) + '</td></tr>';
+      });
+    });
+    html += '</tbody></table></div>';
+
+    html += '<div class="src">Challenge list from <a href="https://www.icy-veins.com/wow-forever/legacy-system" target="_blank" rel="noopener noreferrer">Icy Veins</a> and ' +
+      '<a href="https://www.warcrafttavern.com/forever/guides/legacy/" target="_blank" rel="noopener noreferrer">Warcraft Tavern</a>. ' +
+      'Warcraft Tavern counts the four PvP reputations as one point and Icy Veins as four; four of them make the stated total of 65.</div></div>';
+    main.innerHTML = html;
+
+    Array.prototype.forEach.call(main.querySelectorAll('input[data-lcheck]'), function (cb) {
+      cb.addEventListener('change', function () {
+        var id = cb.getAttribute('data-lcheck'), m = marked(id);
+        cb.disabled = true;
+        saveMark(id, cb.checked, m ? m.by : '');
+      });
+    });
+    Array.prototype.forEach.call(main.querySelectorAll('select[data-lby]'), function (sel) {
+      sel.addEventListener('change', function () { saveMark(sel.getAttribute('data-lby'), true, sel.value); });
+    });
+  }
+
+  function saveMark(id, done, by) {
+    fetch('/api/legacy', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, done: done, by: by || '' })
+    }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('The server answered ' + r.status)); return j; });
+    }).then(function (j) {
+      if (!j) return;
+      DB.legacy = j.legacy;
+      var y = window.scrollY;
+      renderLegacy();
+      window.scrollTo(0, y);
+    }).catch(function (e) {
+      alert('Couldn\u2019t save that: ' + e.message);
+      renderLegacy();
+    });
   }
 
   load();
