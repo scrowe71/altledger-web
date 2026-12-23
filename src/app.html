@@ -83,6 +83,8 @@
   select.pick.done { border-color: #4f7a3a; color: var(--ok); }
   .lg h3 { margin: 18px 0 8px; color: var(--gold); font-size: 16px; }
   .lg details.sec { margin-top: 10px; }
+  .lg details.sec details.sec { margin-left: 20px; }
+  .lg details.sec details.sec > summary { font-size: 14px; }
   .lg details.sec > summary { cursor: pointer; color: var(--gold); font-size: 16px; font-weight: 600; padding: 6px 2px; list-style: none; user-select: none; }
   .lg details.sec > summary::-webkit-details-marker { display: none; }
   .lg details.sec > summary::before { content: '\25B8'; display: inline-block; width: 18px; color: var(--muted); transition: transform .15s; }
@@ -194,9 +196,14 @@
     return sk.cat === 11 || sk.cat === 9 || /profession|secondary/i.test(h);
   }
   function professions(d) {
-    var list = (d.skills || []).filter(isProfession);
-    var seen = {};
-    list.forEach(function (s) { seen[s.n] = true; });
+    // The same skill can come through twice from the game, so keep one per name (the highest rank).
+    var byName = {}, list = [];
+    (d.skills || []).filter(isProfession).forEach(function (sk) {
+      var have = byName[sk.n];
+      if (!have) { byName[sk.n] = sk; list.push(sk); }
+      else if ((Number(sk.r) || 0) > (Number(have.r) || 0)) { list[list.indexOf(have)] = sk; byName[sk.n] = sk; }
+    });
+    var seen = byName;
     Object.keys(d.recipes || {}).forEach(function (p) {
       if (!seen[p]) { var r = d.recipes[p]; list.push({ n: p, r: r.r, m: r.m, h: 'Professions' }); }
     });
@@ -845,7 +852,7 @@
     var withData = CHARS.filter(function (c) { return c.d.legacy && c.d.legacy.trees.length; });
     var html = secOpen('spending', 'How each character spent their points', withData.length + ' of ' + CHARS.length + ' characters read', true);
     if (!withData.length) {
-      return html + '<div class="dim">Install AltLedger 0.2.0, then log in on each character once. Their Legacy trees show here.</div></details>';
+      return html + '<div class="dim">Install the AltLedger addon 0.2.0 or later, then log in on each character once. Their Legacy trees show here.</div></details>';
     }
     var treeNames = [];
     withData.forEach(function (c) { c.d.legacy.trees.forEach(function (t) { if (treeNames.indexOf(t.n) < 0) treeNames.push(t.n); }); });
@@ -869,7 +876,7 @@
     html += '</tbody></table></div>';
     if (missing.length) {
       html += '<div class="dim" style="margin-top:6px">Not read yet: ' + missing.map(function (c) { return esc(c.d.name || c.key); }).join(', ') +
-        '. Log in on them once with AltLedger 0.2.0.</div>';
+        '. Log in on each of them once (the AltLedger addon reads the trees at login).</div>';
     }
     return html + '</details>';
   }
@@ -885,7 +892,7 @@
     }
     var doneCount = 0, total = 0;
     g.list.forEach(function (a) {
-      var pts = a.pts != null ? Number(a.pts) || 0 : 1;
+      var pts = a.pts != null ? Number(a.pts) || 0 : (/^explore /i.test(String(a.n || '')) && !/^explore (eastern kingdoms|kalimdor|azeroth)$/i.test(String(a.n || '')) ? 0 : 1);
       total += pts;
       if (a.done || marked('ach:' + a.id)) doneCount += pts;
     });
@@ -900,15 +907,57 @@
     html += '<div class="dim" style="margin:14px 0 4px">These come straight from the game, and update each time a character logs out or types /reload. ' +
       'Use a tick box to mark something done before then.</div>';
 
-    var order = [], byCat = {};
-    g.list.forEach(function (a) {
-      if (!byCat[a.cat]) { byCat[a.cat] = []; order.push(a.cat); }
-      byCat[a.cat].push(a);
-    });
-    order.forEach(function (cat) {
-      var list = byCat[cat];
-      var nDone = list.filter(function (a) { return a.done; }).length;
-      html += secOpen('cat:' + cat, esc(catPath(cat) || 'Other'), nDone + ' of ' + list.length + ' done') + '<div class="wrap"><table><tbody>';
+    // Categories as a tree, as the game nests them. Class and profession categories that the game
+    // leaves at the top level are grouped under one heading each.
+    var byCat = {};
+    g.list.forEach(function (a) { (byCat[a.cat] = byCat[a.cat] || []).push(a); });
+    var cats = {}, catOrder = [];
+    g.cats.forEach(function (c) { if (!cats[c.id]) { cats[c.id] = { id: c.id, n: c.n, p: c.p }; catOrder.push(c.id); } });
+    Object.keys(byCat).forEach(function (id) { if (!cats[id]) { cats[id] = { id: id, n: 'Other', p: -1 }; catOrder.push(id); } });
+    function isRoot(c) { return c.p == null || c.p === -1 || !cats[c.p]; }
+    var CLASS_NAMES = L_CLASSES.map(function (k) { return k[1].toLowerCase(); });
+    var TRADE_NAMES = L_TRADES.concat(['Herbalism', 'Mining', 'Skinning', 'Cooking', 'First Aid', 'Fishing', 'Professions']).map(function (n) { return n.toLowerCase(); });
+    function groupRoots(synId, synName, names) {
+      var hits = catOrder.filter(function (id) { var c = cats[id]; return isRoot(c) && names.indexOf(String(c.n || '').toLowerCase()) >= 0; });
+      if (hits.length < 2) return;
+      cats[synId] = { id: synId, n: synName, p: -1 };
+      catOrder.splice(catOrder.indexOf(hits[0]), 0, synId);
+      hits.forEach(function (id) { cats[id].p = synId; });
+    }
+    groupRoots('syn:classes', 'Class Challenges', CLASS_NAMES);
+    groupRoots('syn:trades', 'Profession Challenges', TRADE_NAMES);
+    var kids = {};
+    catOrder.forEach(function (id) { var c = cats[id]; if (!isRoot(c)) (kids[c.p] = kids[c.p] || []).push(id); });
+    var roots = catOrder.filter(function (id) { return isRoot(cats[id]); });
+
+    // Points come from the game. If an upload has none, a single zone's Explore challenge counts 0
+    // (the point comes with the whole continent) and everything else 1.
+    function ptsOf(a) {
+      if (a.pts != null) return Number(a.pts) || 0;
+      var n = String(a.n || '');
+      if (/^explore /i.test(n) && !/^explore (eastern kingdoms|kalimdor|azeroth)$/i.test(n)) return 0;
+      return 1;
+    }
+    var statCache = {};
+    function stats(id) {
+      if (statCache[id]) return statCache[id];
+      var st = { done: 0, total: 0, pts: 0, earned: 0 };
+      (byCat[id] || []).forEach(function (a) {
+        var ok = a.done || !!marked('ach:' + a.id);
+        st.total++; if (ok) st.done++;
+        st.pts += ptsOf(a); if (ok) st.earned += ptsOf(a);
+      });
+      (kids[id] || []).forEach(function (k) { var c = stats(k); st.done += c.done; st.total += c.total; st.pts += c.pts; st.earned += c.earned; });
+      statCache[id] = st;
+      return st;
+    }
+    function label(st) {
+      var p = st.pts === 1 ? '1 point' : st.pts + ' points';
+      return st.done + ' of ' + st.total + ' done \u00b7 ' + (st.pts ? 'worth ' + p + ', ' + st.earned + ' earned' : 'no points');
+    }
+
+    function achRows(list) {
+      var out = '';
       list.forEach(function (a) {
         var mid = 'ach:' + a.id;
         var status;
@@ -917,8 +966,9 @@
         } else {
           status = pickerHtml(mid);
         }
-        html += '<tr class="' + (a.crit.length > 1 ? 'grp' : '') + '"><td style="width:40%">' + (a.done || marked(mid) ? '<span class="ok">✓</span> ' : '') + esc(a.n || ('Challenge ' + a.id)) +
-          (a.pts > 1 ? ' <span class="dim">(' + a.pts + ' points)</span>' : '') + '</td><td class="req">' +
+        var pts = ptsOf(a);
+        out += '<tr class="' + (a.crit.length > 1 ? 'grp' : '') + '"><td style="width:40%">' + (a.done || marked(mid) ? '<span class="ok">✓</span> ' : '') + esc(a.n || ('Challenge ' + a.id)) +
+          (pts ? ' <span class="chip">' + (pts === 1 ? '1 point' : pts + ' points') + '</span>' : '') + '</td><td class="req">' +
           (a.crit.length > 1 ? partsToggle(mid, a.crit.filter(function (k, i) { return k.done || marked('crit:' + a.id + ':' + (i + 1)); }).length + ' of ' + a.crit.length + ' done') :
             (a.crit.length === 1 && a.crit[0].rq > 1 ? num(a.crit[0].q) + ' / ' + num(a.crit[0].rq) : '')) +
           '</td><td class="nowrap">' + status + '</td></tr>';
@@ -926,13 +976,23 @@
           a.crit.forEach(function (k, i) {
             var cid = 'crit:' + a.id + ':' + (i + 1);
             var cs = k.done || a.done ? '<span class="ok">✓ done</span>' : pickerHtml(cid);
-            html += subRow(mid) + '<td style="padding-left:24px">' + (k.done || a.done || marked(cid) ? '<span class="ok">✓</span> ' : '') + esc(k.n || ('Part ' + (i + 1))) + '</td><td class="req">' +
+            out += subRow(mid) + '<td style="padding-left:24px">' + (k.done || a.done || marked(cid) ? '<span class="ok">✓</span> ' : '') + esc(k.n || ('Part ' + (i + 1))) + '</td><td class="req">' +
               (k.rq > 1 ? num(k.q) + ' / ' + num(k.rq) : '') + '</td><td class="nowrap">' + cs + '</td></tr>';
           });
         }
       });
-      html += '</tbody></table></div></details>';
-    });
+      return out;
+    }
+
+    function renderCat(id) {
+      var st = stats(id);
+      if (!st.total) return '';
+      var out = secOpen('cat:' + id, esc(cats[id].n || 'Other'), label(st));
+      if (byCat[id] && byCat[id].length) out += '<div class="wrap"><table><tbody>' + achRows(byCat[id]) + '</tbody></table></div>';
+      (kids[id] || []).forEach(function (k) { out += renderCat(k); });
+      return out + '</details>';
+    }
+    roots.forEach(function (id) { html += renderCat(id); });
     html += '</div>';
     main.innerHTML = html;
     wireLegacy();
@@ -952,10 +1012,10 @@
     function doneIn(prefix) { return Object.keys(st.rows).filter(function (k) { return k.indexOf(prefix) === 0 && st.rows[k]; }).length; }
     html += foldBar() + spendingHtml();
     html += '<div class="dim" style="margin:14px 0 6px">Class levels and profession skill fill in from your characters. Tick the rest yourself, and pick which character did it if you like. ' +
-      'With AltLedger 0.2.0 this list is read straight from the game instead. Your in-game Legacy window (Y) is the true record.</div>';
+      'With the AltLedger addon 0.2.0 or later, this list is read straight from the game instead. Your in-game Legacy window (Y) is the true record.</div>';
 
     // Classes
-    html += secOpen('m:classes', 'Classes', doneIn('class:') + ' of 27 done') + '<div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
+    html += secOpen('m:classes', 'Class Challenges', doneIn('class:') + ' of 27 done \u00b7 worth 27 points, 3 per class') + '<div class="wrap"><table><thead><tr><th>Class</th><th>Best character</th>' +
       L_CLASS_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
     L_CLASSES.forEach(function (k) {
       var b = bestClass(k[0]), lvl = b ? Number(b.d.level) || 0 : 0;
@@ -969,7 +1029,7 @@
     html += '</tbody></table></div></details>';
 
     // Tradeskills
-    html += secOpen('m:trades', 'Tradeskills', doneIn('trade:') + ' of 18 done') + '<div class="wrap"><table><thead><tr><th>Profession</th><th>Best character</th>' +
+    html += secOpen('m:trades', 'Profession Challenges', doneIn('trade:') + ' of 18 done \u00b7 worth 18 points, 3 per profession') + '<div class="wrap"><table><thead><tr><th>Profession</th><th>Best character</th>' +
       L_TRADE_TIERS.map(function (t) { return '<th>' + t[1] + ' (' + t[0] + ')</th>'; }).join('') + '</tr></thead><tbody>';
     L_TRADES.forEach(function (n) {
       var b = bestTrade(n), r = b ? b.r : 0;
@@ -984,7 +1044,7 @@
 
     function listTable(title, count, rows) {
       var nd = rows.filter(function (r) { return st.rows[r[0]]; }).length;
-      return secOpen('m:' + title, title, nd + ' of ' + count + ' done') + '<div class="wrap"><table><tbody>' +
+      return secOpen('m:' + title, title, nd + ' of ' + count + ' done \u00b7 worth ' + count + ' point' + (count === 1 ? '' : 's')) + '<div class="wrap"><table><tbody>' +
         rows.map(function (r) {
           return '<tr><td style="width:34%">' + (st.rows[r[0]] ? '<span class="ok">✓</span> ' : '') + esc(r[1]) + '</td><td class="req">' + esc(r[2]) + '</td><td class="nowrap" style="width:230px">' + pickerHtml(r[0]) + '</td></tr>';
         }).join('') + '</tbody></table></div></details>';
@@ -998,7 +1058,7 @@
     L_OTHER.forEach(function (g) { html += listTable(g.title, g.items.length, g.items); });
 
     // Dungeons
-    html += secOpen('m:dungeons', 'Dungeons', doneIn('dungeons:') + ' of 3 done') + '<div class="wrap"><table><tbody>';
+    html += secOpen('m:dungeons', 'Dungeons', doneIn('dungeons:') + ' of 3 done \u00b7 worth 3 points, 1 per group') + '<div class="wrap"><table><tbody>';
     L_DUNGEONS.forEach(function (g) {
       var gid = 'dungeons:' + g[0];
       var n = g[2].filter(function (d) { return !!marked('dungeon:' + g[0] + ':' + d[0]); }).length;
