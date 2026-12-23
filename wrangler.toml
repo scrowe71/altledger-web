@@ -1,0 +1,23 @@
+name = "altledger-web"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Served at your own subdomain (crankyape.space must be a zone in your Cloudflare account).
+routes = [
+  { pattern = "altledger.crankyape.space", custom_domain = true }
+]
+
+# Holds the latest upload from AltLedger Sync and a daily gold history.
+[[kv_namespaces]]
+binding = "DATA"
+id = "9bdd3c816c224a42a82d52c1f4307e3a"
+
+[vars]
+# Days in the gold history are counted in this time zone.
+TIME_ZONE = "America/Indiana/Indianapolis"
+# Item names link here, with the item number added on the end.
+ITEM_LINK_BASE = "https://www.wowhead.com/forever/item="
+
+# Two secrets, set with:
+#   npx wrangler secret put SITE_PASSWORD   (what you type to open the site)
+#   npx wrangler secret put UPLOAD_TOKEN    (what AltLedger Sync sends with each upload)

@@ -1,0 +1,77 @@
+# altledger-web
+
+A private website for AltLedger: every WoW Forever character on all of your accounts, in one browser page.
+
+- **Characters:** level, race and class, zone, guild, gold, XP and rested XP, free bag space, professions and when each was last seen. Sort by any column, filter by name or account.
+- **One character:** professions and other skills, equipped gear, bags, bank, mailbox (with expiry times) and known recipes.
+- **Items:** search every bag, bank, mailbox and equipped slot at once and see who holds how many, and where.
+- **Professions:** every character's profession levels side by side, plus "who can make it?" recipe search.
+- **Gold:** total gold, gold waiting in mail, gold by account and by character, and a day-by-day chart.
+- A warning appears when mailbox items expire within 3 days.
+
+AltLedger Sync (0.1.9 or later) on your PC sends the data each time it merges your accounts, so the site is as fresh as your last logout or `/reload`.
+
+The site is a Cloudflare Worker at https://altledger.crankyape.space. It is private: the page asks for your own password, and only AltLedger Sync, holding the upload token, can send data to it.
+
+## Setup (PowerShell)
+
+1. Clone the repo and set it up:
+
+```powershell
+cd C:\github
+git clone https://github.com/scrowe71/altledger-web.git
+cd altledger-web
+npm install
+npx wrangler login
+```
+
+2. The KV namespace `DATA` is already made and its id is in `wrangler.toml`. If you ever start over, run `npx wrangler kv namespace create DATA` and put the new id there.
+
+3. Deploy (this also sets up altledger.crankyape.space), then set the site password. Type it at the prompt, not in any file:
+
+```powershell
+npx wrangler deploy
+npx wrangler secret put SITE_PASSWORD
+```
+
+4. Make an upload token and give it to the site. These lines make a random token, save it to Cloudflare, and show it so you can use it in step 5:
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+$token = [Convert]::ToBase64String($b) -replace '[+/=]', ''
+$token | npx wrangler secret put UPLOAD_TOKEN
+$token
+```
+
+5. Install AltLedger 0.1.9 with the website settings (in the folder you unzipped it to). Use the same PowerShell window, so `$token` is still set:
+
+```powershell
+cd C:\AltLedger\AltLedger-0.1.9\altledger
+Get-ChildItem -Recurse | Unblock-File
+powershell -ExecutionPolicy Bypass -File .\Install-AltLedger.ps1 -UploadUrl "https://altledger.crankyape.space" -UploadToken $token
+```
+
+The installer prints `Website upload: on`, and a few seconds later the sync log shows `Uploaded N characters to altledger.crankyape.space`.
+
+6. Open https://altledger.crankyape.space and sign in with your site password.
+
+## Day to day
+
+- Play as usual. Each logout or `/reload` updates the site within a few seconds.
+- The page reloads its data every 5 minutes while it's open.
+- Bank, mailbox and recipes show what they held when you last opened them on that character, with the time.
+
+## Changing things
+
+- New site password: `npx wrangler secret put SITE_PASSWORD`. This also signs out every browser.
+- New upload token: repeat step 4, then run the installer again with `-UploadToken $token`.
+- Turn the upload off on your PC: `.\Install-AltLedger.ps1 -NoUpload`.
+- Item names link to Wowhead's WoW Forever database. Change `ITEM_LINK_BASE` in `wrangler.toml` to use another site.
+- Watch live logs with `npx wrangler tail`.
+
+## How it works
+
+- `POST /api/upload` with `Authorization: Bearer <UPLOAD_TOKEN>` takes the `AltLedger-AllCharacters.json` that the sync writes. An upload with no characters is refused, so the site keeps what it had.
+- Workers KV (binding `DATA`) holds the latest upload (`snapshot`) and each day's gold and level per character (`history`, 400 days).
+- Signing in sets a cookie for 30 days, signed with the site password. Ten wrong passwords from one address lock sign-in for 15 minutes.
+- The page is plain HTML and JavaScript inside the Worker (`src/app.html`), with no other services.

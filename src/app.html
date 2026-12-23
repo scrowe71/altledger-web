@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AltLedger</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #14110d; --panel: #1f1a14; --panel2: #191510; --line: #3a2f20; --line2: #4a3b26;
+    --text: #e8dfc8; --muted: #a99c80; --dim: #7d725c; --gold: #f0c75e; --accent: #c9952e; --warn: #ff9b7a; --ok: #8fd17a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: #8ec5ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 14px 20px; border-bottom: 1px solid var(--line);
+           background: linear-gradient(#211b13, #17130e); position: sticky; top: 0; z-index: 5; }
+  header h1 { margin: 0; font-size: 20px; color: var(--gold); letter-spacing: .5px; }
+  header .sync { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  header a.out { color: var(--muted); font-size: 13px; }
+  nav { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { background: none; border: 1px solid transparent; border-bottom: 0; color: var(--muted); padding: 8px 14px; border-radius: 8px 8px 0 0;
+               font-size: 14px; cursor: pointer; white-space: nowrap; }
+  nav button.on { background: var(--panel); color: var(--gold); border-color: var(--line); margin-bottom: -1px; }
+  main { padding: 16px 20px 40px; max-width: 1400px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .tile .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .tile .v { font-size: 20px; margin-top: 2px; }
+  .tile .s { color: var(--dim); font-size: 12px; }
+  .alert { background: #2a1a12; border: 1px solid #6b3a22; color: #ffd2bd; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+  .alert b { color: #fff; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  input[type=search], select { background: #120f0b; color: var(--text); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 10px; font-size: 14px; }
+  input[type=search] { min-width: 240px; flex: 0 1 360px; }
+  label.chk { color: var(--muted); font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; background: var(--panel2);
+       position: sticky; top: 0; white-space: nowrap; }
+  th.sort { cursor: pointer; user-select: none; }
+  th.sort:hover { color: var(--text); }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #241e16; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); font-size: 12px; }
+  .nowrap { white-space: nowrap; }
+  .money .g { color: #ffd700; } .money .s { color: #c7c7cf; } .money .c { color: #eda55f; }
+  .name { font-weight: 600; cursor: pointer; }
+  .chip { display: inline-block; background: #2a2219; border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; margin: 2px 4px 2px 0;
+          font-size: 12px; white-space: nowrap; }
+  .chip.warn { border-color: #8a4a2c; color: #ffc3a8; }
+  .xp { height: 8px; background: #2b241a; border-radius: 4px; overflow: hidden; position: relative; min-width: 80px; }
+  .xp > i { position: absolute; top: 0; bottom: 0; left: 0; background: #8a5cd6; }
+  .xp > b { position: absolute; top: 0; bottom: 0; background: #3f6fd6; opacity: .7; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--gold); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .card h3 small { color: var(--dim); font-weight: normal; font-size: 12px; }
+  .card ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+  .card li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dashed #2c241a; }
+  .card li:last-child { border-bottom: 0; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; margin-bottom: 14px; }
+  .head h2 { margin: 0; font-size: 26px; }
+  .head .sub { color: var(--muted); }
+  .back { display: inline-block; margin-bottom: 10px; cursor: pointer; color: var(--muted); }
+  .skill { display: grid; grid-template-columns: 1fr 120px 70px; gap: 8px; align-items: center; padding: 3px 0; }
+  .meter { height: 6px; background: #2b241a; border-radius: 3px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: var(--accent); }
+  .barrow { display: grid; grid-template-columns: 160px 1fr 150px; gap: 10px; align-items: center; padding: 3px 0; }
+  .barrow .meter { height: 10px; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  @media (max-width: 640px) { main, header, nav { padding-left: 10px; padding-right: 10px; } .barrow { grid-template-columns: 110px 1fr 110px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AltLedger</h1>
+  <span class="sync" id="sync">Loading…</span>
+  <span class="spacer"></span>
+  <a class="out" href="/logout">Sign out</a>
+</header>
+<nav id="tabs">
+  <button data-tab="chars">Characters</button>
+  <button data-tab="items">Items</button>
+  <button data-tab="profs">Professions</button>
+  <button data-tab="gold">Gold</button>
+</nav>
+<main id="main"><div class="empty">Loading…</div></main>
+
+<script>
+(function () {
+  'use strict';
+
+  var QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
+  var CLASS_COLOR = { WARRIOR: '#C69B6D', PALADIN: '#F48CBA', HUNTER: '#AAD372', ROGUE: '#FFF468', PRIEST: '#FFFFFF',
+    SHAMAN: '#0070DD', MAGE: '#3FC7EB', WARLOCK: '#8788EE', DRUID: '#FF7C0A', DEATHKNIGHT: '#C41E3A', MONK: '#00FF98' };
+  var LOCS = ['equipped', 'bags', 'bank', 'mail'];
+  var LOC_NAME = { equipped: 'equipped', bags: 'bags', bank: 'bank', mail: 'mail' };
+  var SOON = 3 * 86400;
+
+  var DB = null;
+  var CHARS = [];
+  var ITEMS = null;
+  var state = {
+    tab: 'chars', sort: 'level', dir: -1, account: '', filter: '',
+    itemQuery: '', locs: { equipped: true, bags: true, bank: true, mail: true },
+    recipeQuery: ''
+  };
+
+  var main = document.getElementById('main');
+
+  // ---------------------------------------------------------------- helpers
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function now() { return Math.floor(Date.now() / 1000); }
+  function money(c, short) {
+    c = Math.floor(Number(c) || 0);
+    var neg = c < 0; if (neg) c = -c;
+    var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, cp = c % 100;
+    var out = [];
+    if (g) out.push('<span class="g">' + num(g) + 'g</span>');
+    if (g || s) { if (!(short && g >= 100)) out.push('<span class="s">' + s + 's</span>'); }
+    if (!(short && g)) out.push('<span class="c">' + cp + 'c</span>');
+    return '<span class="money">' + (neg ? '−' : '') + out.join(' ') + '</span>';
+  }
+  function ago(t) {
+    t = Number(t);
+    if (!t) return 'never';
+    var d = now() - t;
+    if (d < 60) return 'just now';
+    if (d < 3600) return Math.floor(d / 60) + ' min ago';
+    if (d < 86400) return Math.floor(d / 3600) + ' hr ago';
+    var days = Math.floor(d / 86400);
+    return days + ' day' + (days === 1 ? '' : 's') + ' ago';
+  }
+  function until(t) {
+    var d = Number(t) - now();
+    if (d <= 0) return 'expired';
+    if (d < 3600) return Math.max(1, Math.floor(d / 60)) + ' min';
+    if (d < 86400) return Math.floor(d / 3600) + ' hr';
+    return Math.floor(d / 86400) + ' days';
+  }
+  function when(t) {
+    if (!t) return '';
+    return new Date(t * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  function classColor(d) { return CLASS_COLOR[(d.classFile || '').toUpperCase()] || '#e8dfc8'; }
+  function charName(c, withRealm) {
+    return '<span class="name" data-char="' + esc(c.key) + '" style="color:' + classColor(c.d) + '">' + esc(c.d.name || c.key) + '</span>' +
+      (withRealm && c.d.realm ? ' <span class="dim">' + esc(c.d.realm) + '</span>' : '');
+  }
+  function itemHtml(it) {
+    var color = QUALITY[Number(it.q)] || QUALITY[1];
+    var name = esc(it.n || ('item ' + it.i));
+    if (it.i && DB.itemLinkBase) {
+      return '<a href="' + esc(DB.itemLinkBase + encodeURIComponent(it.i)) + '" target="_blank" rel="noopener noreferrer" style="color:' + color + '">' + name + '</a>';
+    }
+    return '<span style="color:' + color + '">' + name + '</span>';
+  }
+  function isProfession(sk) {
+    var h = String(sk.h || '');
+    return sk.cat === 11 || sk.cat === 9 || /profession|secondary/i.test(h);
+  }
+  function professions(d) {
+    var list = (d.skills || []).filter(isProfession);
+    var seen = {};
+    list.forEach(function (s) { seen[s.n] = true; });
+    Object.keys(d.recipes || {}).forEach(function (p) {
+      if (!seen[p]) { var r = d.recipes[p]; list.push({ n: p, r: r.r, m: r.m, h: 'Professions' }); }
+    });
+    return list;
+  }
+  function block(d, loc) { return (d.items && d.items[loc]) || null; }
+  function expiringMail(c) {
+    var b = block(c.d, 'mail');
+    if (!b || !b.list) return [];
+    var cut = now() + SOON;
+    return b.list.filter(function (it) { return it.x && it.x < cut; });
+  }
+  function totalGold() { return CHARS.reduce(function (a, c) { return a + (Number(c.d.money) || 0); }, 0); }
+  function mailGold() { return CHARS.reduce(function (a, c) { var b = block(c.d, 'mail'); return a + (b && Number(b.money) || 0); }, 0); }
+  function accounts() {
+    var s = {};
+    CHARS.forEach(function (c) { s[c.account] = true; });
+    return Object.keys(s).sort();
+  }
+  function byKey(key) { for (var i = 0; i < CHARS.length; i++) if (CHARS[i].key === key) return CHARS[i]; return null; }
+
+  // ---------------------------------------------------------------- data
+  function load() {
+    fetch('/api/data', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; return null; }
+      if (!r.ok) throw new Error('The server answered ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      if (!data) return;
+      DB = data;
+      var snap = data.snapshot;
+      CHARS = (snap && snap.characters || []).map(function (c) {
+        return { key: c.key, account: c.account || '?', lastUpdate: c.lastUpdate || (c.data && c.data.lastUpdate) || 0, d: c.data || {} };
+      });
+      ITEMS = null;
+      document.getElementById('sync').textContent = snap
+        ? CHARS.length + ' characters · uploaded ' + ago(snap.receivedAt) + ' (' + when(snap.receivedAt) + ')'
+        : 'Nothing uploaded yet';
+      route();
+    }).catch(function (e) {
+      main.innerHTML = '<div class="empty">Couldn\u2019t load your data: ' + esc(e.message) + '</div>';
+    });
+  }
+
+  // ---------------------------------------------------------------- routing
+  function route() {
+    var h = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if (h.indexOf('char/') === 0) { renderChar(h.slice(5)); markTab(null); return; }
+    if (['chars', 'items', 'profs', 'gold'].indexOf(h) >= 0) state.tab = h;
+    markTab(state.tab);
+    if (!DB) return;
+    if (!CHARS.length) {
+      main.innerHTML = '<div class="empty">No characters yet. Once AltLedger Sync uploads, they show up here.<br>' +
+        'On your PC, log out of a character (or type /reload) and give the sync a few seconds.</div>';
+      return;
+    }
+    ({ chars: renderChars, items: renderItems, profs: renderProfs, gold: renderGold })[state.tab]();
+  }
+  function markTab(tab) {
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === tab);
+    });
+  }
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    state.tab = b.getAttribute('data-tab');
+    location.hash = state.tab;
+  });
+  window.addEventListener('hashchange', route);
+  main.addEventListener('click', function (e) {
+    var n = e.target.closest('[data-char]');
+    if (n) { location.hash = 'char/' + encodeURIComponent(n.getAttribute('data-char')); window.scrollTo(0, 0); return; }
+    var s = e.target.closest('th[data-sort]');
+    if (s) {
+      var col = s.getAttribute('data-sort');
+      if (state.sort === col) state.dir = -state.dir; else { state.sort = col; state.dir = (col === 'name' || col === 'account' || col === 'class' || col === 'zone') ? 1 : -1; }
+      renderChars();
+    }
+    if (e.target.closest('.back')) { history.length > 1 ? history.back() : (location.hash = 'chars'); }
+  });
+
+  // ---------------------------------------------------------------- characters
+  function sortValue(c, col) {
+    var d = c.d;
+    switch (col) {
+      case 'name': return (d.name || c.key).toLowerCase();
+      case 'account': return c.account.toLowerCase();
+      case 'level': return (Number(d.level) || 0) * 1e9 + (Number(d.xp) || 0);
+      case 'class': return ((d.class || '') + ' ' + (d.race || '')).toLowerCase();
+      case 'zone': return (d.zone || '').toLowerCase();
+      case 'gold': return Number(d.money) || 0;
+      case 'rested': return d.xpMax ? (Number(d.rested) || 0) / d.xpMax : 0;
+      case 'bags': var b = block(d, 'bags'); return b ? Number(b.free) || 0 : -1;
+      case 'updated': return Number(c.lastUpdate) || 0;
+    }
+    return 0;
+  }
+
+  function renderChars() {
+    var gold = totalGold(), mg = mailGold();
+    var top = CHARS.slice().sort(function (a, b) { return (b.d.level || 0) - (a.d.level || 0); })[0];
+    var warn = [];
+    CHARS.forEach(function (c) { var x = expiringMail(c); if (x.length) warn.push({ c: c, n: x.length, first: Math.min.apply(null, x.map(function (i) { return i.x; })) }); });
+
+    var html = '<div class="tiles">' +
+      tile('Characters', CHARS.length, accounts().length + ' account' + (accounts().length === 1 ? '' : 's')) +
+      tile('Gold on characters', money(gold, true), mg ? '+ ' + money(mg, true) + ' waiting in mail' : '') +
+      tile('Highest level', top ? (top.d.level || '?') : '-', top ? esc(top.d.name) : '') +
+      tile('Last upload', ago(DB.snapshot.receivedAt), esc(when(DB.snapshot.receivedAt))) +
+      '</div>';
+
+    if (warn.length) {
+      html += '<div class="alert"><b>Mail expiring soon:</b> ' + warn.map(function (w) {
+        return charName(w.c) + ' (' + w.n + ' item' + (w.n === 1 ? '' : 's') + ', first in ' + until(w.first) + ')';
+      }).join(', ') + '. Times are from when the mailbox was last opened.</div>';
+    }
+
+    var accts = accounts();
+    html += '<div class="bar"><input type="search" id="cf" placeholder="Filter by name, class, zone or guild" value="' + esc(state.filter) + '">' +
+      (accts.length > 1 ? '<select id="af"><option value="">All accounts</option>' + accts.map(function (a) {
+        return '<option' + (a === state.account ? ' selected' : '') + ' value="' + esc(a) + '">' + esc(a) + '</option>';
+      }).join('') + '</select>' : '') + '</div>';
+
+    var q = state.filter.toLowerCase();
+    var list = CHARS.filter(function (c) {
+      if (state.account && c.account !== state.account) return false;
+      if (!q) return true;
+      var d = c.d;
+      return [d.name, d.realm, d.class, d.race, d.zone, d.guild, c.account].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    list.sort(function (a, b) {
+      var x = sortValue(a, state.sort), y = sortValue(b, state.sort);
+      if (x < y) return -state.dir; if (x > y) return state.dir;
+      return (a.d.name || '').localeCompare(b.d.name || '');
+    });
+
+    function th(col, label, cls) {
+      var arrow = state.sort === col ? (state.dir > 0 ? ' ▲' : ' ▼') : '';
+      return '<th class="sort ' + (cls || '') + '" data-sort="' + col + '">' + label + arrow + '</th>';
+    }
+    html += '<div class="wrap"><table><thead><tr>' + th('name', 'Character') + th('account', 'Account') + th('level', 'Level', 'num') +
+      th('class', 'Race & class') + th('zone', 'Zone') + '<th>Professions</th>' + th('gold', 'Gold', 'num') + th('rested', 'XP') +
+      th('bags', 'Bags free', 'num') + th('updated', 'Updated', 'num') + '</tr></thead><tbody>';
+    list.forEach(function (c) {
+      var d = c.d, bags = block(d, 'bags');
+      var profs = professions(d).map(function (p) { return '<span class="chip">' + esc(p.n) + ' ' + (p.r || 0) + (p.m ? '/' + p.m : '') + '</span>'; }).join('');
+      var mail = expiringMail(c).length;
+      html += '<tr><td>' + charName(c, true) + (d.guild ? '<div class="dim">&lt;' + esc(d.guild) + '&gt;</div>' : '') +
+        (mail ? '<div><span class="chip warn">mail expiring</span></div>' : '') + '</td>' +
+        '<td class="muted">' + esc(c.account) + '</td>' +
+        '<td class="num">' + esc(d.level || '?') + '</td>' +
+        '<td>' + esc((d.race || '') + ' ' + (d.class || '')) + (d.faction ? '<div class="dim">' + esc(d.faction) + '</div>' : '') + '</td>' +
+        '<td>' + esc(d.zone || '') + '</td>' +
+        '<td>' + (profs || '<span class="dim">none seen</span>') + '</td>' +
+        '<td class="num">' + money(d.money, true) + '</td>' +
+        '<td>' + xpBar(d) + '</td>' +
+        '<td class="num">' + (bags ? num(bags.free) + ' / ' + num(bags.slots) : '<span class="dim">-</span>') + '</td>' +
+        '<td class="num dim" title="' + esc(when(c.lastUpdate)) + '">' + ago(c.lastUpdate) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    if (!list.length) html += '<div class="empty">No characters match.</div>';
+    main.innerHTML = html;
+
+    var cf = document.getElementById('cf');
+    cf.addEventListener('input', function () { state.filter = cf.value; keepFocus('cf', renderChars); });
+    var af = document.getElementById('af');
+    if (af) af.addEventListener('change', function () { state.account = af.value; renderChars(); });
+  }
+
+  function keepFocus(id, fn) {
+    var el = document.getElementById(id), pos = el.selectionStart;
+    fn();
+    var again = document.getElementById(id);
+    if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+
+  function tile(k, v, s) {
+    return '<div class="tile"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + (s || '') + '</div></div>';
+  }
+
+  function xpBar(d) {
+    var max = Number(d.xpMax) || 0;
+    if (!max) return '<span class="dim">-</span>';
+    var xp = Number(d.xp) || 0, rested = Number(d.rested) || 0;
+    var p = Math.min(100, xp / max * 100);
+    var r = Math.min(100 - p, rested / max * 100);
+    var restedPct = Math.round(rested / max * 100);
+    return '<div class="xp" title="' + num(xp) + ' / ' + num(max) + ' XP, ' + num(rested) + ' rested">' +
+      '<i style="width:' + p.toFixed(1) + '%"></i><b style="left:' + p.toFixed(1) + '%;width:' + r.toFixed(1) + '%"></b></div>' +
+      '<div class="dim">' + Math.floor(p) + '%' + (rested ? ' · ' + restedPct + '% rested' : '') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- one character
+  function renderChar(key) {
+    if (!DB) return;
+    var c = byKey(key);
+    if (!c) { main.innerHTML = '<span class="back">← Back</span><div class="empty">That character isn\u2019t in the latest upload.</div>'; return; }
+    var d = c.d;
+    var html = '<span class="back">← Back</span>' +
+      '<div class="head"><div><h2 style="color:' + classColor(d) + '">' + esc(d.name || key) + '</h2>' +
+      '<div class="sub">Level ' + esc(d.level || '?') + ' ' + esc(d.race || '') + ' ' + esc(d.class || '') +
+      (d.realm ? ' · ' + esc(d.realm) : '') + (d.guild ? ' · &lt;' + esc(d.guild) + '&gt;' : '') + '</div></div>' +
+      '<div class="muted">Account ' + esc(c.account) + '<br>' + esc(d.zone || '') + '</div>' +
+      '<div class="muted">Gold ' + money(d.money) + '<br>Updated ' + ago(c.lastUpdate) + '</div>' +
+      '<div style="min-width:200px">' + xpBar(d) + '</div></div>';
+
+    html += '<div class="grid2">';
+
+    var profs = professions(d);
+    var other = (d.skills || []).filter(function (s) { return !isProfession(s); });
+    html += '<div class="card"><h3>Professions <small>' + (d.skillsTime ? 'seen ' + ago(d.skillsTime) : '') + '</small></h3>' +
+      (profs.length ? profs.map(skillRow).join('') : '<div class="dim">None seen yet.</div>') +
+      (other.length ? '<details><summary>Other skills (' + other.length + ')</summary>' + groupSkills(other) + '</details>' : '') +
+      '</div>';
+
+    LOCS.forEach(function (loc) {
+      var b = block(d, loc);
+      var title = { equipped: 'Equipped', bags: 'Bags', bank: 'Bank', mail: 'Mailbox' }[loc];
+      var meta = b ? ('seen ' + ago(b.t) + (b.slots ? ' · ' + num(b.free) + ' of ' + num(b.slots) + ' free' : '')) : '';
+      html += '<div class="card"><h3>' + title + ' <small>' + meta + '</small></h3>';
+      if (!b) {
+        html += '<div class="dim">' + ({ bank: 'Open the bank on this character to record it.', mail: 'Open a mailbox on this character to record it.' }[loc] || 'Not recorded yet.') + '</div>';
+      } else {
+        if (loc === 'mail' && b.money) html += '<div class="muted" style="margin-bottom:6px">Gold in mail: ' + money(b.money) + '</div>';
+        if (!b.list || !b.list.length) html += '<div class="dim">Empty.</div>';
+        else html += '<ul>' + b.list.map(function (it) {
+          var exp = '';
+          if (loc === 'mail' && it.x) {
+            var soon = it.x - now() < SOON;
+            exp = ' <span class="chip' + (soon ? ' warn' : '') + '">' + (it.x <= now() ? 'expired' : 'expires in ' + until(it.x)) + '</span>';
+          }
+          return '<li><span>' + itemHtml(it) + exp + '</span><span class="muted">' + (it.c > 1 ? '×' + num(it.c) : '') + '</span></li>';
+        }).join('') + '</ul>';
+      }
+      html += '</div>';
+    });
+
+    var recipeProfs = Object.keys(d.recipes || {}).sort();
+    recipeProfs.forEach(function (p) {
+      var r = d.recipes[p];
+      html += '<div class="card"><h3>' + esc(p) + ' recipes <small>' + num((r.list || []).length) + ' known · seen ' + ago(r.t) + '</small></h3><ul>' +
+        (r.list || []).map(function (x) { return '<li><span>' + esc(x.n) + '</span></li>'; }).join('') + '</ul></div>';
+    });
+    if (!recipeProfs.length) {
+      html += '<div class="card"><h3>Recipes</h3><div class="dim">Open a profession window on this character to record its recipes.</div></div>';
+    }
+    html += '</div>';
+    main.innerHTML = html;
+  }
+
+  function skillRow(s) {
+    var r = Number(s.r) || 0, m = Number(s.m) || 0;
+    return '<div class="skill"><span>' + esc(s.n) + '</span><div class="meter"><i style="width:' + (m ? Math.min(100, r / m * 100) : 0) + '%"></i></div>' +
+      '<span class="num muted" style="text-align:right">' + r + (m ? ' / ' + m : '') + '</span></div>';
+  }
+  function groupSkills(list) {
+    var groups = {}, order = [];
+    list.forEach(function (s) { var h = s.h || 'Other'; if (!groups[h]) { groups[h] = []; order.push(h); } groups[h].push(s); });
+    return order.map(function (h) { return '<div class="dim" style="margin-top:6px">' + esc(h) + '</div>' + groups[h].map(skillRow).join(''); }).join('');
+  }
+
+  // ---------------------------------------------------------------- items
+  function buildItems() {
+    var map = {};
+    CHARS.forEach(function (c) {
+      LOCS.forEach(function (loc) {
+        var b = block(c.d, loc);
+        if (!b || !b.list) return;
+        b.list.forEach(function (it) {
+          var k = (it.i || '') + ':' + (it.n || '');
+          var e = map[k];
+          if (!e) { e = map[k] = { i: it.i, n: it.n || ('item ' + it.i), q: it.q, holders: {}, lc: (it.n || '').toLowerCase() }; }
+          if (e.q == null && it.q != null) e.q = it.q;
+          var h = e.holders[c.key];
+          if (!h) h = e.holders[c.key] = { c: c, equipped: 0, bags: 0, bank: 0, mail: 0 };
+          h[loc] += Number(it.c) || 1;
+        });
+      });
+    });
+    ITEMS = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return a.lc < b.lc ? -1 : a.lc > b.lc ? 1 : 0; });
+  }
+
+  function renderItems() {
+    if (!ITEMS) buildItems();
+    var html = '<div class="bar"><input type="search" id="iq" placeholder="Search items across every character" value="' + esc(state.itemQuery) + '">' +
+      LOCS.map(function (l) {
+        return '<label class="chk"><input type="checkbox" data-loc="' + l + '"' + (state.locs[l] ? ' checked' : '') + '> ' + LOC_NAME[l] + '</label>';
+      }).join('') + '</div>';
+
+    var q = state.itemQuery.trim().toLowerCase();
+    var rows = [];
+    ITEMS.forEach(function (e) {
+      if (q && e.lc.indexOf(q) < 0) return;
+      var total = 0, holders = [];
+      Object.keys(e.holders).forEach(function (k) {
+        var h = e.holders[k], n = 0, parts = [];
+        LOCS.forEach(function (l) { if (state.locs[l] && h[l]) { n += h[l]; parts.push(num(h[l]) + ' ' + LOC_NAME[l]); } });
+        if (n) { total += n; holders.push({ h: h, n: n, parts: parts }); }
+      });
+      if (total) rows.push({ e: e, total: total, holders: holders.sort(function (a, b) { return b.n - a.n; }) });
+    });
+
+    var LIMIT = 200;
+    html += '<div class="dim" style="margin-bottom:6px">' + num(rows.length) + ' different item' + (rows.length === 1 ? '' : 's') +
+      (rows.length > LIMIT ? ', showing the first ' + LIMIT + '. Type to narrow it down.' : '') + '</div>';
+    html += '<div class="wrap"><table><thead><tr><th>Item</th><th class="num">Total</th><th>Who has it</th></tr></thead><tbody>';
+    rows.slice(0, LIMIT).forEach(function (r) {
+      html += '<tr><td>' + itemHtml(r.e) + '</td><td class="num">' + num(r.total) + '</td><td>' + r.holders.map(function (x) {
+        return '<span class="chip">' + charName(x.h.c) + ' ' + num(x.n) + ' <span class="dim">(' + x.parts.join(', ') + ')</span>' + '</span>';
+      }).join('') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    if (!rows.length) html += '<div class="empty">No items match.</div>';
+    main.innerHTML = html;
+
+    var iq = document.getElementById('iq');
+    iq.addEventListener('input', function () { state.itemQuery = iq.value; keepFocus('iq', renderItems); });
+    Array.prototype.forEach.call(main.querySelectorAll('[data-loc]'), function (cb) {
+      cb.addEventListener('change', function () { state.locs[cb.getAttribute('data-loc')] = cb.checked; renderItems(); });
+    });
+  }
+
+  // ---------------------------------------------------------------- professions
+  function renderProfs() {
+    var names = {}, rowsByChar = [];
+    CHARS.forEach(function (c) {
+      var ps = professions(c.d), m = {};
+      ps.forEach(function (p) { names[p.n] = true; m[p.n] = p; });
+      rowsByChar.push({ c: c, m: m });
+    });
+    var cols = Object.keys(names).sort();
+    var html = '';
+    if (!cols.length) {
+      html += '<div class="empty">No professions recorded yet. They appear after each character logs in.</div>';
+    } else {
+      html += '<div class="wrap" style="margin-bottom:16px"><table><thead><tr><th>Character</th>' +
+        cols.map(function (n) { return '<th class="num">' + esc(n) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      rowsByChar.sort(function (a, b) { return (b.c.d.level || 0) - (a.c.d.level || 0); }).forEach(function (r) {
+        html += '<tr><td>' + charName(r.c) + ' <span class="dim">' + esc(r.c.d.level || '') + '</span></td>' + cols.map(function (n) {
+          var p = r.m[n];
+          if (!p) return '<td class="num dim">-</td>';
+          var rc = r.c.d.recipes && r.c.d.recipes[n];
+          return '<td class="num">' + (p.r || 0) + (p.m ? '<span class="dim"> / ' + p.m + '</span>' : '') +
+            (rc ? '<div class="dim">' + num((rc.list || []).length) + ' recipes</div>' : '') + '</td>';
+        }).join('') + '</tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+
+    html += '<h3 style="color:var(--gold);margin:6px 0 8px">Who can make it?</h3>' +
+      '<div class="bar"><input type="search" id="rq" placeholder="Search recipes, like Minor Healing Potion" value="' + esc(state.recipeQuery) + '"></div>';
+    var q = state.recipeQuery.trim().toLowerCase();
+    if (q) {
+      var found = {};
+      CHARS.forEach(function (c) {
+        var rs = c.d.recipes || {};
+        Object.keys(rs).forEach(function (p) {
+          (rs[p].list || []).forEach(function (x) {
+            if (String(x.n).toLowerCase().indexOf(q) < 0) return;
+            var k = p + '|' + x.n;
+            (found[k] = found[k] || { p: p, n: x.n, who: [] }).who.push(c);
+          });
+        });
+      });
+      var list = Object.keys(found).map(function (k) { return found[k]; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+      html += list.length ? '<div class="wrap"><table><thead><tr><th>Recipe</th><th>Profession</th><th>Known by</th></tr></thead><tbody>' +
+        list.slice(0, 200).map(function (r) {
+          return '<tr><td>' + esc(r.n) + '</td><td class="muted">' + esc(r.p) + '</td><td>' + r.who.map(function (c) { return '<span class="chip">' + charName(c) + '</span>'; }).join('') + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+        : '<div class="empty">Nobody knows a recipe matching that yet. Recipes are recorded when a profession window is opened.</div>';
+    }
+    main.innerHTML = html;
+    var rq = document.getElementById('rq');
+    rq.addEventListener('input', function () { state.recipeQuery = rq.value; keepFocus('rq', renderProfs); });
+  }
+
+  // ---------------------------------------------------------------- gold
+  function renderGold() {
+    var gold = totalGold(), mg = mailGold();
+    var days = (DB.history && DB.history.days) || {};
+    var keys = Object.keys(days).sort();
+    var series = keys.map(function (k) {
+      var e = days[k], t = 0;
+      Object.keys(e).forEach(function (c) { t += Number(e[c].m) || 0; });
+      return { day: k, total: t };
+    });
+    function change(back) {
+      if (series.length < 2) return '';
+      var last = series[series.length - 1];
+      var idx = Math.max(0, series.length - 1 - back);
+      var d = last.total - series[idx].total;
+      return (d >= 0 ? '+' : '') + money(d, true) + ' since ' + series[idx].day;
+    }
+
+    var html = '<div class="tiles">' +
+      tile('Gold on characters', money(gold), mg ? '+ ' + money(mg, true) + ' waiting in mail' : '') +
+      tile('Change', series.length > 1 ? change(1) : '<span class="dim">-</span>', series.length > 1 ? '' : 'Shows after two days of uploads') +
+      tile('Last 7 days', series.length > 1 ? change(7) : '<span class="dim">-</span>', '') +
+      '</div>';
+
+    html += '<div class="card" style="margin-bottom:14px"><h3>Total gold by day <small>one point per day with an upload</small></h3>' + chart(series) + '</div>';
+
+    var byAcct = {};
+    CHARS.forEach(function (c) { byAcct[c.account] = (byAcct[c.account] || 0) + (Number(c.d.money) || 0); });
+    var accts = Object.keys(byAcct).sort(function (a, b) { return byAcct[b] - byAcct[a]; });
+    var maxA = Math.max.apply(null, accts.map(function (a) { return byAcct[a]; }).concat([1]));
+    html += '<div class="grid2"><div class="card"><h3>By account</h3>' + accts.map(function (a) {
+      return '<div class="barrow"><span>' + esc(a) + '</span><div class="meter"><i style="width:' + (byAcct[a] / maxA * 100).toFixed(1) + '%"></i></div><span class="num" style="text-align:right">' + money(byAcct[a], true) + '</span></div>';
+    }).join('') + '</div>';
+
+    var list = CHARS.slice().sort(function (a, b) { return (Number(b.d.money) || 0) - (Number(a.d.money) || 0); });
+    var maxC = Math.max.apply(null, list.map(function (c) { return Number(c.d.money) || 0; }).concat([1]));
+    html += '<div class="card"><h3>By character</h3>' + list.map(function (c) {
+      var m = Number(c.d.money) || 0;
+      return '<div class="barrow"><span>' + charName(c) + '</span><div class="meter"><i style="width:' + (m / maxC * 100).toFixed(1) + '%"></i></div><span class="num" style="text-align:right">' + money(m, true) + '</span></div>';
+    }).join('') + '</div></div>';
+    main.innerHTML = html;
+  }
+
+  function chart(series) {
+    if (series.length < 2) return '<div class="dim">The chart fills in as days go by. Each day keeps its last upload.</div>';
+    var W = 900, H = 220, L = 70, R = 12, T = 10, B = 28;
+    var vals = series.map(function (s) { return s.total; });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi === lo) { hi += 10000; lo = Math.max(0, lo - 10000); }
+    var x = function (i) { return L + (W - L - R) * (series.length === 1 ? 0.5 : i / (series.length - 1)); };
+    var y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    var pts = series.map(function (s, i) { return x(i).toFixed(1) + ',' + y(s.total).toFixed(1); }).join(' ');
+    var g = function (v) { return num(Math.round(v / 10000)) + 'g'; };
+    var dots = series.map(function (s, i) {
+      return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.total).toFixed(1) + '" r="3" fill="#f0c75e"><title>' + esc(s.day) + ': ' + g(s.total) + '</title></circle>';
+    }).join('');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Total gold by day">' +
+      '<line x1="' + L + '" y1="' + y(hi) + '" x2="' + (W - R) + '" y2="' + y(hi) + '" stroke="#3a2f20"/>' +
+      '<line x1="' + L + '" y1="' + y(lo) + '" x2="' + (W - R) + '" y2="' + y(lo) + '" stroke="#3a2f20"/>' +
+      '<text x="' + (L - 8) + '" y="' + (y(hi) + 4) + '" text-anchor="end">' + g(hi) + '</text>' +
+      '<text x="' + (L - 8) + '" y="' + (y(lo) + 4) + '" text-anchor="end">' + g(lo) + '</text>' +
+      '<text x="' + L + '" y="' + (H - 6) + '">' + esc(series[0].day) + '</text>' +
+      '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(series[series.length - 1].day) + '</text>' +
+      '<polyline points="' + pts + '" fill="none" stroke="#c9952e" stroke-width="2"/>' + dots + '</svg>';
+  }
+
+  load();
+  setInterval(function () {
+    var a = document.activeElement;
+    if (!document.hidden && !(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT'))) load();
+  }, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
