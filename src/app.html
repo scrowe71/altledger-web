@@ -79,6 +79,13 @@
   details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
   svg text { fill: var(--muted); font-size: 11px; }
   .ok { color: var(--ok); }
+  .tal .split { font-size: 18px; letter-spacing: .5px; }
+  .tal .tree { margin-top: 8px; }
+  .tal .tree b { color: var(--text); font-weight: 600; }
+  .tal code { display: block; background: #120f0b; border: 1px solid var(--line2); border-radius: 6px; padding: 6px 8px; font-size: 11px;
+              word-break: break-all; color: var(--muted); margin-top: 8px; }
+  .tal .copy { background: none; border: 1px solid var(--line2); color: var(--muted); border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+  .tal .badge { font-size: 11px; color: var(--ok); border: 1px solid #4f7a3a; border-radius: 999px; padding: 0 6px; margin-left: 6px; }
   select.pick { padding: 4px 6px; font-size: 13px; max-width: 220px; }
   select.pick.done { border-color: #4f7a3a; color: var(--ok); }
   .lg h3 { margin: 18px 0 8px; color: var(--gold); font-size: 16px; }
@@ -113,6 +120,7 @@
   <button data-tab="items">Items</button>
   <button data-tab="profs">Professions</button>
   <button data-tab="gold">Gold</button>
+  <button data-tab="talents">Talents</button>
   <button data-tab="legacy">Legacy</button>
 </nav>
 <main id="main"><div class="empty">Loading…</div></main>
@@ -244,6 +252,11 @@
       if (!b || typeof b !== 'object') { delete d.items[loc]; return; }
       b.list = arr(b.list);
     });
+    if (d.talents && typeof d.talents === 'object') {
+      d.talents.specs = arr(d.talents.specs);
+      d.talents.specs.forEach(function (sp) { sp.trees = arr(sp.trees); sp.trees.forEach(function (t) { t.nodes = arr(t.nodes); }); });
+      if (!d.talents.specs.length) delete d.talents;
+    } else delete d.talents;
     if (d.legacy && typeof d.legacy === 'object') {
       d.legacy.trees = arr(d.legacy.trees);
       d.legacy.trees.forEach(function (t) { t.nodes = arr(t.nodes); });
@@ -288,7 +301,7 @@
   function route() {
     var h = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (h.indexOf('char/') === 0) { renderChar(h.slice(5)); markTab(null); return; }
-    if (['chars', 'items', 'profs', 'gold', 'legacy'].indexOf(h) >= 0) state.tab = h;
+    if (['chars', 'items', 'profs', 'gold', 'talents', 'legacy'].indexOf(h) >= 0) state.tab = h;
     markTab(state.tab);
     if (!DB) return;
     if (!CHARS.length) {
@@ -296,7 +309,7 @@
         'On your PC, log out of a character (or type /reload) and give the sync a few seconds.</div>';
       return;
     }
-    ({ chars: renderChars, items: renderItems, profs: renderProfs, gold: renderGold, legacy: renderLegacy })[state.tab]();
+    ({ chars: renderChars, items: renderItems, profs: renderProfs, gold: renderGold, talents: renderTalents, legacy: renderLegacy })[state.tab]();
   }
   function markTab(tab) {
     Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
@@ -476,6 +489,8 @@
       }
       html += '</div>';
     });
+
+    if (d.talents) html += talentsCard(c, false);
 
     if (d.legacy && d.legacy.trees.length) {
       var l = d.legacy;
@@ -691,6 +706,72 @@
       '<polyline points="' + pts + '" fill="none" stroke="#c9952e" stroke-width="2"/>' + dots + '</svg>';
   }
 
+
+  // ---------------------------------------------------------------- talents
+  function talentSplit(sp) { return sp.trees.filter(function (t) { return t.n !== 'Other'; }).map(function (t) { return num(t.spent); }).join(' / '); }
+  function specHtml(sp, isActive, showCode) {
+    var html = '<div style="margin-top:8px"><b>' + esc(sp.n || 'Talents') + '</b>' + (isActive ? '<span class="badge">active</span>' : '') +
+      ' <span class="split" title="' + esc(sp.trees.map(function (t) { return t.n; }).join(' / ')) + '">' + talentSplit(sp) + '</span>' +
+      ' <span class="dim">' + num(sp.total) + ' points</span></div>';
+    sp.trees.forEach(function (t) {
+      html += '<div class="tree"><span class="dim">' + esc(t.n || '') + ' (' + num(t.spent) + ')</span><div>' +
+        (t.nodes.length ? t.nodes.map(function (nd) { return '<span class="chip">' + esc(nd.n) + ' ' + nd.r + (nd.m ? '/' + nd.m : '') + '</span>'; }).join('') : '<span class="dim">none</span>') +
+        '</div></div>';
+    });
+    if (showCode && sp.code) {
+      html += '<code>' + esc(sp.code) + '</code><button class="copy" data-copy="' + esc(sp.code) + '">Copy build code</button>';
+    }
+    return html;
+  }
+  function talentsCard(c, withName) {
+    var t = c.d.talents;
+    var html = '<div class="card tal"><h3>' + (withName ? charName(c) + ' <span class="dim" style="font-weight:normal">' + esc(c.d.level || '') + ' ' + esc(c.d.class || '') + '</span>' : 'Talents') +
+      ' <small>seen ' + ago(t.t) + '</small></h3>';
+    t.specs.forEach(function (sp, i) { html += specHtml(sp, t.specs.length > 1 && t.activeIndex === i + 1, true); });
+    return html + '</div>';
+  }
+
+  function renderTalents() {
+    var accts = accounts();
+    var html = '<div class="bar"><input type="search" id="tf" placeholder="Filter by name, class or talent" value="' + esc(state.talentFilter || '') + '">' +
+      (accts.length > 1 ? '<select id="taf"><option value="">All accounts</option>' + accts.map(function (a) {
+        return '<option' + (a === state.account ? ' selected' : '') + ' value="' + esc(a) + '">' + esc(a) + '</option>';
+      }).join('') + '</select>' : '') + '</div>';
+    var q = (state.talentFilter || '').toLowerCase();
+    var withData = CHARS.filter(function (c) { return c.d.talents; });
+    var list = withData.filter(function (c) {
+      if (state.account && c.account !== state.account) return false;
+      if (!q) return true;
+      var words = [c.d.name, c.d.class, c.d.race];
+      c.d.talents.specs.forEach(function (sp) { sp.trees.forEach(function (t) { words.push(t.n); t.nodes.forEach(function (n) { words.push(n.n); }); }); });
+      return words.join(' ').toLowerCase().indexOf(q) >= 0;
+    }).sort(function (a, b) { return (b.d.level || 0) - (a.d.level || 0) || (a.d.name || '').localeCompare(b.d.name || ''); });
+
+    if (!withData.length) {
+      html += '<div class="empty">No talents yet. Install the AltLedger addon 0.3.0 or later, then log in on each character once.</div>';
+    } else {
+      html += '<div class="grid2">' + list.map(function (c) { return talentsCard(c, true); }).join('') + '</div>';
+      if (!list.length) html += '<div class="empty">No characters match.</div>';
+      var missing = CHARS.filter(function (c) { return !c.d.talents; });
+      if (missing.length) html += '<div class="dim" style="margin-top:10px">Not read yet: ' + missing.map(function (c) { return esc(c.d.name || c.key); }).join(', ') +
+        '. Log in on each of them once (the AltLedger addon reads talents at login).</div>';
+    }
+    main.innerHTML = html;
+    var tf = document.getElementById('tf');
+    tf.addEventListener('input', function () { state.talentFilter = tf.value; keepFocus('tf', renderTalents); });
+    var taf = document.getElementById('taf');
+    if (taf) taf.addEventListener('change', function () { state.account = taf.value; renderTalents(); });
+  }
+
+  // "Copy build code" buttons, on the Talents tab and a character's page
+  main.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) return;
+    var code = b.getAttribute('data-copy');
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy build code'; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { window.prompt('Copy the build code:', code); });
+    else window.prompt('Copy the build code:', code);
+  });
 
   // ---------------------------------------------------------------- legacy
   // Season 1 challenges, from Icy Veins and Warcraft Tavern (Dec 2026). 65 in all, 1 point each.
