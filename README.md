@@ -57,6 +57,18 @@ The installer prints `Website upload: on`, and a few seconds later the sync log 
 
 6. Open https://altledger.crankyape.space and sign in with your site password.
 
+## Working on the site locally
+
+`dev/` has made-up sample characters, so the site can be worked on without the game:
+
+```
+npm install
+copy dev\dev.vars.example .dev.vars
+npx wrangler dev
+```
+
+In a second window, `powershell -ExecutionPolicy Bypass -File .\dev\upload-sample.ps1`, then open http://localhost:8787 and sign in with `dev`.
+
 ## Day to day
 
 - Play as usual. Each logout or `/reload` updates the site within a few seconds.
