@@ -1,0 +1,11 @@
+## Interface: 16001, 16002
+## Title: AltLedger
+## Notes: Gold, items and professions for every character on all your accounts. Type /alts
+## Version: 0.3.0
+## SavedVariables: AltLedgerDB, AltLedgerExport, AltLedgerShared
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: AltLedger_OnCompartmentClick
+
+Core.lua
+Scan.lua
+UI.lua

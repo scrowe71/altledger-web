@@ -1,5 +1,7 @@
 # altledger-web
 
+This repository holds the AltLedger website (the files at the top level) and the AltLedger addon with its sync program (`addon/`). See `HANDOFF.md` for how the pieces fit together.
+
 A private website for AltLedger: every WoW Forever character on all of your accounts, in one browser page.
 
 - **Characters:** level, race and class, zone, guild, gold, XP and rested XP, free bag space, professions and when each was last seen. Sort by any column, filter by name or account.
